@@ -24,7 +24,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      # GitHub 的 ubuntu-latest runner 已预装 Android SDK / cmdline-tools，
+      # 不再执行 android-actions/setup-android，避免 sdkmanager 找不到旧版 'tools' 包而失败。
       - name: Decode signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
