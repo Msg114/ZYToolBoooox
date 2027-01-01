@@ -155,7 +155,12 @@ class PluginManager extends ChangeNotifier {
       for (final entry in sourceByPlugin.entries) {
         final pluginId = entry.key.toString().trim().toLowerCase();
         try {
-          final sourceUrl = _normalizeSourceUrl(entry.value.toString());
+          final normalized = _normalizeSourceUrl(entry.value.toString());
+          final sourceUrl =
+              canonicalPluginSourceUrl(normalized) ==
+                  canonicalPluginSourceUrl(legacyOfficialPluginIndexUrl)
+              ? officialPluginIndexUrl
+              : normalized;
           if (pluginId.isNotEmpty) _sourceByPlugin[pluginId] = sourceUrl;
         } catch (error) {
           debugPrint('[PluginManager] 忽略无效插件来源映射：$error');
@@ -178,8 +183,13 @@ class PluginManager extends ChangeNotifier {
           final restoredSource = PluginIndexSource.fromJson(
             Map<String, dynamic>.from(raw),
           );
+          var sourceUrl = _normalizeSourceUrl(restoredSource.url);
+          if (canonicalPluginSourceUrl(sourceUrl) ==
+              canonicalPluginSourceUrl(legacyOfficialPluginIndexUrl)) {
+            sourceUrl = officialPluginIndexUrl;
+          }
           final source = PluginIndexSource(
-            url: _normalizeSourceUrl(restoredSource.url),
+            url: sourceUrl,
             autoUpdate: restoredSource.autoUpdate,
             displayName: restoredSource.displayName,
           );
