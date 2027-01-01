@@ -1,0 +1,178 @@
+name: Build mod packages
+
+# 魔改仓库专用：手动触发，编译 Windows 安装包 + Android 签名 APK，
+# 全部成功后挂到 GitHub Release（tag: v<版本号>-mod）。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-mod
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.38.7'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::缺少仓库 Secret：ANDROID_KEYSTORE_BASE64"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "::error::缺少仓库 Secret：ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "::error::缺少仓库 Secret：ANDROID_KEY_ALIAS"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "::error::缺少仓库 Secret：ANDROID_KEY_PASSWORD"; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Build APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release --no-tree-shake-icons \
+            --dart-define=TB_CHANNEL=stable \
+            --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'
+      - name: Name APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          cp build/app/outputs/flutter-apk/app-release.apk "zhongyu-toolbox-android-v${version}-mod.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: zhongyu-toolbox-android-v*-mod.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: updater/go.mod
+          cache: false
+      - run: flutter pub get
+      - name: Build Windows release
+        shell: pwsh
+        run: >-
+          flutter build windows --release --no-tree-shake-icons
+          --dart-define=TB_CHANNEL=stable
+          --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'
+      - name: Build Go updater
+        shell: pwsh
+        working-directory: updater
+        run: |
+          go build -ldflags "-s -w -H=windowsgui" -o "$PWD\..\build\windows\x64\runner\Release\zhongyu_updater.exe" .
+          $exe = '..\build\windows\x64\runner\Release\zhongyu_updater.exe'
+          if (-not (Test-Path $exe)) { throw 'zhongyu_updater.exe 构建失败' }
+      - name: Install and verify Windows release bundle
+        shell: pwsh
+        run: |
+          $releaseDir = Join-Path $PWD 'build/windows/x64/runner/Release'
+          cmake -S windows -B build/windows/x64 -G 'Visual Studio 17 2022' -A x64 -DCMAKE_INSTALL_PREFIX="$releaseDir"
+          cmake --build build/windows/x64 --config Release --target INSTALL
+          $requiredFiles = @(
+            'zhongyu_toolbox.exe',
+            'flutter_windows.dll',
+            'flutter_inappwebview_windows_plugin.dll',
+            'WebView2Loader.dll',
+            'data/icudtl.dat',
+            'data/app.so',
+            'data/flutter_assets/AssetManifest.bin',
+            'msvcp140.dll',
+            'vcruntime140.dll',
+            'vcruntime140_1.dll'
+          )
+          $missing = $requiredFiles | Where-Object { -not (Test-Path (Join-Path $releaseDir $_)) }
+          if ($missing) {
+            throw "Incomplete Windows release bundle. Missing: $($missing -join ', ')"
+          }
+      - name: Package Windows setup exe
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.Split('+')[0] })
+          if (-not $version) { throw '无法从 pubspec.yaml 读取版本号' }
+          New-Item -ItemType Directory -Force -Path 'build/installer' | Out-Null
+          choco install innosetup --yes --no-progress
+          $iscc = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw 'Inno Setup (ISCC.exe) 未找到' }
+          & $iscc "/DMyAppVersion=$version" "installer\zytb.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler failed with exit code $LASTEXITCODE" }
+          Copy-Item "build/installer/zhongyu-toolbox-windows-v$version-setup.exe" "zhongyu-toolbox-windows-v$version-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: zhongyu-toolbox-windows-v*-setup.exe
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    runs-on: ubuntu-latest
+    needs:
+      - android
+      - windows
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          tag="v${version}-mod"
+          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育Toolbox v'+v+' 魔改版')")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "中育Toolbox ${version} 魔改版" --notes "$notes"
+          else
+            gh release create "$tag" --title "中育Toolbox ${version} 魔改版" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+          ls -lh dist
+          gh release upload "$tag" dist/* --clobber
