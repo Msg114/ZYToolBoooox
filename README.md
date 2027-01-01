@@ -1,4 +1,4 @@
-# 中育Toolbox · Next
+# 中育Toolbox · Ultra
 
 由 `ZhongYuToolBox_Web`（Vue3 + Element Plus）移植而来的跨平台客户端，支持 **Windows / Android / iOS**。
 
