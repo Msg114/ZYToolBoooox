@@ -1,0 +1,24 @@
+{
+  "channel": "stable",
+  "platform": "windows",
+  "latest": {
+    "version": "1.6.7",
+    "build": 1029,
+    "publishedAt": 1798799793,
+    "changelog": "项目更名为中育ToolDock，同步更新应用内标题、安装包、托盘菜单、MCP 页面、系统通知与安装协议\n为保证覆盖升级和插件兼容，包名、包 ID、可执行文件名及插件扩展名保持不变",
+    "hasUpdate": true,
+    "force": false
+  },
+  "assets": {
+    "installer": {
+      "url": "https://github.com/Msg114/ZYToolDock/releases/download/v1.6.7-mod/zhongyu-tooldock-windows-v1.6.7-setup.exe",
+      "size": 0,
+      "sha256": ""
+    },
+    "portable": {
+      "url": "https://github.com/Msg114/ZYToolDock/releases/download/v1.6.7-mod/zhongyu-tooldock-windows-v1.6.7.zip",
+      "size": 0,
+      "sha256": ""
+    }
+  }
+}

@@ -381,6 +381,20 @@ class TbApi {
   }
 
   /// 检查更新（魔改版：读取本仓库 `update/<channel>/<platform>.json`）。
+  /// 更新配置文件名：运行平台标识 `win` 对应仓库里的 `windows.json`。
+  static String updateConfigPlatform(String platform) {
+    switch (platform.trim().toLowerCase()) {
+      case 'win':
+      case 'windows':
+        return 'windows';
+      case 'mac':
+      case 'macos':
+        return 'macos';
+      default:
+        return platform.trim().toLowerCase();
+    }
+  }
+
   static Future<TbUpdateResult> checkUpdate({
     String? platform,
     String? channel,
@@ -389,8 +403,9 @@ class TbApi {
   }) async {
     final targetPlatform = platform ?? TbApi.platform;
     final targetChannel = channel ?? AppConfig.channel;
+    final configPlatform = updateConfigPlatform(targetPlatform);
     final url =
-        '${AppConfig.updateBaseUrl}/$targetChannel/$targetPlatform.json';
+        '${AppConfig.updateBaseUrl}/$targetChannel/$configPlatform.json';
     final Response<dynamic> response;
     try {
       response = await _updateDio.get<dynamic>(
