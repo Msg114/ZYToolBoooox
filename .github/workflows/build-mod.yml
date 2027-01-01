@@ -106,12 +106,27 @@ jobs:
           flutter build apk --release --no-tree-shake-icons \
             --dart-define=TB_CHANNEL=stable \
             --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'
+      - name: Free disk space before packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '--- disk before cleanup ---'
+          df -h || true
+          du -sh build pluginhost/app/build ~/.gradle 2>/dev/null || true
+          # 构建中间产物和 Gradle 缓存已用完，清理掉给 APK 复制与上传腾空间
+          rm -rf pluginhost/app/build pluginhost/.gradle pluginhost/build
+          rm -rf build/app/intermediates build/app/generated build/app/.cxx build/app/tmp
+          rm -rf android/.gradle android/build
+          rm -rf ~/.gradle/caches ~/.gradle/wrapper/dists ~/.gradle/daemon
+          echo '--- disk after cleanup ---'
+          df -h || true
       - name: Name APK
         shell: bash
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
           test -n "$version"
+          ls -lh build/app/outputs/flutter-apk/app-release.apk
           cp build/app/outputs/flutter-apk/app-release.apk "zhongyu-toolbox-android-v${version}-mod.apk"
       - uses: actions/upload-artifact@v4
         with:
