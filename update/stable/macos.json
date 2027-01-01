@@ -2,10 +2,10 @@
   "channel": "stable",
   "platform": "macos",
   "latest": {
-    "version": "1.6.7",
-    "build": 1029,
-    "publishedAt": 1798799793,
-    "changelog": "项目更名为中育ToolDock，同步更新应用内标题、安装包、托盘菜单、MCP 页面、系统通知与安装协议\n为保证覆盖升级和插件兼容，包名、包 ID、可执行文件名及插件扩展名保持不变",
+    "version": "1.7.0",
+    "build": 1030,
+    "publishedAt": 1798805837,
+    "changelog": "相对 1.6.7 的改动：\n- 修复 Windows 桌面端检查更新 404，兼容 win.json 与 windows.json\n- 应用内更新优先从中育 OSS 下载，GitHub Release 作为备用源；更新配置支持 jsDelivr 回退\n- 构建流程自动上传安装包到中育 OSS 并同步更新配置\n- 修复 TB_CLIENT_SECRET 含换行时 Android 编译失败\n- Release 标题去掉“魔改版”字样",
     "hasUpdate": true,
     "force": false
   },
