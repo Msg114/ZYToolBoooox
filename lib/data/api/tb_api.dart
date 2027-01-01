@@ -27,6 +27,7 @@ class TbUpdateAsset {
     this.sha256 = '',
     this.fromVersion = '',
     this.removed = const <String>[],
+    this.mirrors = const <String>[],
   });
 
   final String url;
@@ -35,8 +36,12 @@ class TbUpdateAsset {
   final String fromVersion;
   final List<String> removed;
 
+  /// 备用下载地址：主地址失败时依次尝试（例如 OSS 失败后回退 GitHub）
+  final List<String> mirrors;
+
   factory TbUpdateAsset.fromJson(Map<String, dynamic> json) {
     final removed = json['removed'];
+    final mirrors = json['mirrors'];
     return TbUpdateAsset(
       url: (json['url'] ?? '').toString(),
       size: (json['size'] as num?)?.toInt() ?? 0,
@@ -44,6 +49,12 @@ class TbUpdateAsset {
       fromVersion: (json['fromVersion'] ?? '').toString(),
       removed: removed is List
           ? removed.map((e) => e.toString()).toList(growable: false)
+          : const <String>[],
+      mirrors: mirrors is List
+          ? mirrors
+                .map((e) => e.toString())
+                .where((e) => e.trim().isNotEmpty)
+                .toList(growable: false)
           : const <String>[],
     );
   }
@@ -126,18 +137,25 @@ class TbUpdateResult {
 
   /// 把资源里的相对地址补成 [base] 开头的绝对地址
   TbUpdateResult withBaseUrl(String base) {
+    String resolve(String value) {
+      if (value.isEmpty || value.startsWith('http')) return value;
+      return '$base$value';
+    }
+
     final fixed = <String, TbUpdateAsset>{};
     assets.forEach((key, asset) {
-      if (asset.url.isEmpty || asset.url.startsWith('http')) {
+      if ((asset.url.isEmpty || asset.url.startsWith('http')) &&
+          asset.mirrors.every((m) => m.startsWith('http'))) {
         fixed[key] = asset;
         return;
       }
       fixed[key] = TbUpdateAsset(
-        url: '$base${asset.url}',
+        url: resolve(asset.url),
         size: asset.size,
         sha256: asset.sha256,
         fromVersion: asset.fromVersion,
         removed: asset.removed,
+        mirrors: asset.mirrors.map(resolve).toList(growable: false),
       );
     });
     return TbUpdateResult(
@@ -381,6 +399,20 @@ class TbApi {
   }
 
   /// 检查更新（魔改版：读取本仓库 `update/<channel>/<platform>.json`）。
+  /// 更新配置文件名：运行平台标识 `win` 对应仓库里的 `windows.json`。
+  static String updateConfigPlatform(String platform) {
+    switch (platform.trim().toLowerCase()) {
+      case 'win':
+      case 'windows':
+        return 'windows';
+      case 'mac':
+      case 'macos':
+        return 'macos';
+      default:
+        return platform.trim().toLowerCase();
+    }
+  }
+
   static Future<TbUpdateResult> checkUpdate({
     String? platform,
     String? channel,
@@ -389,21 +421,33 @@ class TbApi {
   }) async {
     final targetPlatform = platform ?? TbApi.platform;
     final targetChannel = channel ?? AppConfig.channel;
-    final url =
-        '${AppConfig.updateBaseUrl}/$targetChannel/$targetPlatform.json';
-    final Response<dynamic> response;
-    try {
-      response = await _updateDio.get<dynamic>(
-        url,
-        queryParameters: {'t': DateTime.now().millisecondsSinceEpoch},
-        options: Options(
-          responseType: ResponseType.json,
-          validateStatus: (_) => true,
-          headers: {'Cache-Control': 'no-cache'},
-        ),
-      );
-    } on DioException catch (error) {
-      final reason = error.message?.trim();
+    final configPlatform = updateConfigPlatform(targetPlatform);
+    final urls = <String>[
+      '${AppConfig.updateBaseUrl}/$targetChannel/$configPlatform.json',
+      if (AppConfig.updateMirrorBaseUrl.isNotEmpty)
+        '${AppConfig.updateMirrorBaseUrl}/$targetChannel/$configPlatform.json',
+    ];
+    Response<dynamic>? response;
+    Object? lastError;
+    for (final url in urls) {
+      try {
+        final res = await _updateDio.get<dynamic>(
+          url,
+          queryParameters: {'t': DateTime.now().millisecondsSinceEpoch},
+          options: Options(
+            responseType: ResponseType.json,
+            validateStatus: (_) => true,
+            headers: {'Cache-Control': 'no-cache'},
+          ),
+        );
+        response = res;
+        if (res.statusCode == 200) break;
+      } on DioException catch (error) {
+        lastError = error;
+      }
+    }
+    if (response == null) {
+      final reason = lastError is DioException ? lastError.message?.trim() : null;
       throw TbApiException(
         'network_error',
         reason == null || reason.isEmpty ? '网络连接失败' : '网络连接失败：$reason',

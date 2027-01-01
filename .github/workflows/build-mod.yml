@@ -255,3 +255,37 @@ jobs:
           fi
           ls -lh dist
           gh release upload "$tag" dist/* --clobber
+
+      - name: Upload packages to ZY OSS
+        env:
+          ZY_USER: ${{ secrets.ZY_USER }}
+          ZY_PASS: ${{ secrets.ZY_PASS }}
+          ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'bjbsz' }}
+          ZY_API_PROXY: https://hagateway.loshop.com.cn
+        run: |
+          set -euo pipefail
+          if [ -z "${ZY_USER:-}" ] || [ -z "${ZY_PASS:-}" ]; then
+            echo "::warning::未配置 ZY_USER / ZY_PASS，跳过中育 OSS 上传，更新包继续走 GitHub"
+            echo '{}' > oss-urls.json
+            exit 0
+          fi
+          if ! node tool/upload_oss.mjs --dir dist --fc manage_v2 --out oss-urls.json; then
+            echo "::warning::中育 OSS 上传失败，本次更新包继续走 GitHub"
+            echo '{}' > oss-urls.json
+          fi
+
+      - name: Sync update manifests
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          node tool/write_update_json.mjs --dist dist --oss oss-urls.json
+          git add update/stable
+          if git diff --cached --quiet; then
+            echo "update manifests unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync update manifests for v${version} [skip ci]"
+          git push

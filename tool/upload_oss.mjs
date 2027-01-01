@@ -1,7 +1,7 @@
 // 用中育账号把安装包传到中育 OSS，输出「文件名 → 公网 URL」映射，供 tbtapi 下发应用内更新。
 //
 // 用法：
-//   ZY_USER=xxx ZY_PASS=xxx ZY_SCHOOL=sxz node tool/upload_oss.mjs \
+//   ZY_USER=xxx ZY_PASS=xxx ZY_SCHOOL=bjbsz node tool/upload_oss.mjs \
 //     --dir dist [--fc manage_v2] [--out oss-urls.json]
 //
 // 流程（与 App 里 lib/data/api/oss_api.dart 一致）：
@@ -11,7 +11,7 @@
 //
 // 环境变量：
 //   ZY_USER / ZY_PASS   必填，中育账号
-//   ZY_SCHOOL           学校代码，默认 sxz
+//   ZY_SCHOOL           学校代码，默认 bjbsz
 //   ZY_SERVER           可选，直接指定学校 API 地址（跳过 discover）
 //   ZY_API_PROXY        可选，走反代时用，例如 https://hagateway.loshop.com.cn
 
@@ -33,7 +33,7 @@ const dir = arg('dir', 'dist');
 const fcName = arg('fc', 'manage_v2');
 const outFile = arg('out', 'oss-urls.json');
 const fcNum = FC_MAP[fcName] ?? 19;
-const school = process.env.ZY_SCHOOL || 'sxz';
+const school = process.env.ZY_SCHOOL || 'bjbsz';
 const user = process.env.ZY_USER || '';
 const pass = process.env.ZY_PASS || '';
 const proxy = (process.env.ZY_API_PROXY || '').replace(/\/$/, '');

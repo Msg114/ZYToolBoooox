@@ -24,11 +24,18 @@ class UpdateService {
     TbUpdateAsset asset, {
     void Function(int received, int total)? onProgress,
   }) async {
-    final name = Uri.tryParse(asset.url)?.pathSegments.lastOrNull ?? 'update.bin';
-    // 兜底：相对路径补成 tbtapi 的绝对地址（服务端 dev 通道曾经只返回 /v2/…）
-    final url = asset.url.startsWith('http')
-        ? asset.url
-        : '${TbApi.base}${asset.url}';
+    final urls = <String>[];
+    for (final raw in <String>[asset.url, ...asset.mirrors]) {
+      final value = raw.trim();
+      if (value.isEmpty) continue;
+      // 兜底：相对路径补成 tbtapi 的绝对地址（服务端 dev 通道曾经只返回 /v2/…）
+      final url = value.startsWith('http') ? value : '${TbApi.base}$value';
+      if (!urls.contains(url)) urls.add(url);
+    }
+    if (urls.isEmpty) {
+      throw TbApiException('update_missing', '更新包下载地址为空');
+    }
+    final name = Uri.tryParse(urls.first)?.pathSegments.lastOrNull ?? 'update.bin';
     // 移动端用 path_provider 的缓存目录（一定在应用沙箱内，FileProvider 的
     // <cache-path> 也覆盖它）；桌面端继续用系统临时目录。
     final basePath = (Platform.isAndroid || Platform.isIOS)
@@ -46,11 +53,23 @@ class UpdateService {
         validateStatus: (status) => status != null && status < 400,
       ),
     );
-    await dio.download(url, target.path, onReceiveProgress: onProgress);
-    if (asset.size > 0 && target.lengthSync() != asset.size) {
-      throw TbApiException('download_incomplete', '下载不完整，请重试');
+    Object? lastError;
+    for (final url in urls) {
+      try {
+        if (target.existsSync()) target.deleteSync();
+        onProgress?.call(0, 1);
+        await dio.download(url, target.path, onReceiveProgress: onProgress);
+        if (asset.size > 0 && target.lengthSync() != asset.size) {
+          throw TbApiException('download_incomplete', '下载不完整，请重试');
+        }
+        return target.path;
+      } catch (error) {
+        lastError = error;
+        if (target.existsSync()) target.deleteSync();
+      }
     }
-    return target.path;
+    if (lastError is TbApiException) throw lastError;
+    throw TbApiException('download_failed', '下载失败：$lastError');
   }
 
   /// 上一次自更新是否失败（由启动时的 pending 标记判定）。

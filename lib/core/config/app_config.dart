@@ -34,6 +34,10 @@ class AppConfig {
   static const String updateBaseUrl =
       'https://raw.githubusercontent.com/Msg114/ZYToolDock/main/update';
 
+  /// 更新配置的备用 CDN（GitHub raw 访问失败时尝试）
+  static const String updateMirrorBaseUrl =
+      'https://cdn.jsdelivr.net/gh/Msg114/ZYToolDock@main/update';
+
   /// 学校发现网关
   static const String discoveryBase =
       'https://hagateway.zykj.org/api/discovery';
