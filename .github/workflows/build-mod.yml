@@ -247,11 +247,11 @@ jobs:
           version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
           test -n "$version"
           tag="v${version}-mod"
-          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育ToolDock v'+v+' 魔改版')")
+          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育ToolDock v'+v)")
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "中育ToolDock ${version} 魔改版" --notes "$notes"
+            gh release edit "$tag" --title "中育ToolDock ${version}" --notes "$notes"
           else
-            gh release create "$tag" --title "中育ToolDock ${version} 魔改版" --notes "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --title "中育ToolDock ${version}" --notes "$notes" --target "$GITHUB_SHA"
           fi
           ls -lh dist
           gh release upload "$tag" dist/* --clobber
