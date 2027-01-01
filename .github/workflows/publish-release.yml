@@ -1,0 +1,621 @@
+name: Build and publish release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/publish-release.yml
+      - ios/**
+      - macos/**
+      - windows/**
+      - installer/**
+      - pubspec.yaml
+      - lib/core/config/app_config.dart
+      - lib/features/study/**
+      - assets/changelog.json
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.38.7'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: updater/go.mod
+          cache: false
+      - run: flutter pub get
+      - run: flutter build windows --release --no-tree-shake-icons --dart-define=TB_CHANNEL=stable --dart-define=TB_SIGN_SECRET=${{ secrets.TB_CLIENT_SECRET }}
+      - name: Build Go updater
+        shell: pwsh
+        working-directory: updater
+        run: |
+          go build -ldflags "-s -w -H=windowsgui" -o "$PWD\..\build\windows\x64\runner\Release\zhongyu_updater.exe" .
+          $exe = '..\build\windows\x64\runner\Release\zhongyu_updater.exe'
+          if (-not (Test-Path $exe)) { throw 'zhongyu_updater.exe 构建失败' }
+          Write-Host ("updater  " + [math]::Round((Get-Item $exe).Length / 1MB, 2) + " MB")
+      - name: Install and verify Windows release bundle
+        shell: pwsh
+        run: |
+          $releaseDir = Join-Path $PWD 'build/windows/x64/runner/Release'
+          cmake -S windows -B build/windows/x64 -G 'Visual Studio 17 2022' -A x64 -DCMAKE_INSTALL_PREFIX="$releaseDir"
+          cmake --build build/windows/x64 --config Release --target INSTALL
+          $requiredFiles = @(
+            'zhongyu_toolbox.exe',
+            'flutter_windows.dll',
+            'flutter_inappwebview_windows_plugin.dll',
+            'WebView2Loader.dll',
+            'data/icudtl.dat',
+            'data/app.so',
+            'data/flutter_assets/AssetManifest.bin',
+            # VC++ 运行库：没装可再发行包的机器靠这几个 DLL 才能启动（app-local 部署）
+            'msvcp140.dll',
+            'vcruntime140.dll',
+            'vcruntime140_1.dll'
+          )
+          $missing = $requiredFiles | Where-Object { -not (Test-Path (Join-Path $releaseDir $_)) }
+          if ($missing) {
+            throw "Incomplete Windows release bundle. Missing: $($missing -join ', ')"
+          }
+      - name: Package Windows build
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.Split('+')[0] })
+          # 更新器也作为独立产物上传：delta 任务要把它和增量包拼成自解压单文件
+          Copy-Item 'build/windows/x64/runner/Release/zhongyu_updater.exe' 'zhongyu_updater.exe' -Force
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath "zhongyu-toolbox-windows-v$version.zip"
+          choco install innosetup --yes --no-progress
+          New-Item -ItemType Directory -Force -Path 'build/installer' | Out-Null
+          $iscc = @(
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "Inno Setup (ISCC.exe) 未找到，检查 choco install innosetup 是否成功" }
+          Write-Host "使用 $iscc"
+          & $iscc "/DMyAppVersion=$version" "installer\zytb.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler failed with exit code $LASTEXITCODE" }
+          Copy-Item "build/installer/zhongyu-toolbox-windows-v$version-setup.exe" "zhongyu-toolbox-windows-v$version-setup.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            zhongyu-toolbox-windows-v*.zip
+            zhongyu-toolbox-windows-v*-setup.exe
+            zhongyu_updater.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64" >&2; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD" >&2; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS" >&2; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD" >&2; exit 1; }
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Build APK (失败自动重试)
+        shell: bash
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            echo "::group::assembleRelease attempt $attempt"
+            if flutter build apk --release --no-tree-shake-icons \
+                 --dart-define=TB_CHANNEL=stable \
+                 --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "::warning::APK 构建第 $attempt 次失败（多为 Maven 限流抖动），30s 后重试"
+            sleep 30
+          done
+          echo "::error::APK 构建连续 3 次失败"
+          exit 1
+      - name: Name APK
+        run: |
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          cp build/app/outputs/flutter-apk/app-release.apk "zhongyu-toolbox-android-v${version}.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: zhongyu-toolbox-android-v*.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  ios-unsigned:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign --no-tree-shake-icons --dart-define=TB_CHANNEL=stable --dart-define=TB_SIGN_SECRET=${{ secrets.TB_CLIENT_SECRET }}
+      - name: Verify iOS application bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app
+          required_files=(
+            "$app/Runner"
+            "$app/Frameworks/App.framework/App"
+            "$app/Frameworks/Flutter.framework/Flutter"
+            "$app/Frameworks/Mpv.framework/Mpv"
+            "$app/Frameworks/App.framework/flutter_assets/AssetManifest.bin"
+          )
+          for file in "${required_files[@]}"; do
+            test -s "$file" || { echo "Missing or empty iOS runtime file: $file" >&2; exit 1; }
+          done
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          mkdir -p ipa/Payload
+          ditto build/ios/iphoneos/Runner.app ipa/Payload/Runner.app
+          (cd ipa && ditto -c -k --sequesterRsrc --keepParent Payload "../zhongyu-toolbox-ios-v${version}-unsigned.ipa")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-release
+          path: zhongyu-toolbox-ios-v*-unsigned.ipa
+          retention-days: 1
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build macos --release --no-tree-shake-icons --dart-define=TB_CHANNEL=stable --dart-define=TB_SIGN_SECRET=${{ secrets.TB_CLIENT_SECRET }}
+      - name: Package macOS app
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          app_path=''
+          for candidate in build/macos/Build/Products/Release/*.app; do
+            if [[ -d "$candidate" ]]; then
+              app_path="$candidate"
+              break
+            fi
+          done
+          test -n "$app_path"
+          ditto -c -k --sequesterRsrc --keepParent "$app_path" "zhongyu-toolbox-macos-v${version}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: zhongyu-toolbox-macos-v*.zip
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    runs-on: ubuntu-latest
+    needs:
+      - windows
+      - android
+      - ios-unsigned
+      - macos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create GitHub Release and upload artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          tag="v${version}"
+          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育Toolbox v'+v)")
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --title "$tag" --notes "$notes"
+          else
+            gh release create "$tag" --title "$tag" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+          gh release upload "$tag" dist/* --clobber
+
+  # Windows 增量更新包：只含相对「上一个 stable」有变化的文件 + manifest.json（含删除清单）。
+  # 更老的客户端由客户端回退到全量包。
+  delta:
+    runs-on: ubuntu-latest
+    needs:
+      - release
+      - windows
+    outputs:
+      skip: ${{ steps.build.outputs.skip }}
+      prev: ${{ steps.build.outputs.prev }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: dist-new
+      - name: Build Windows update package
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          newzip=$(ls dist-new/zhongyu-toolbox-windows-v*.zip | grep -v -- '-update' | head -n1)
+          test -n "$newzip"
+
+          prev_tag=""
+          for t in $(gh release list --exclude-drafts --limit 30 --json tagName --jq '.[].tagName'); do
+            if [ "$t" != "v${version}" ]; then prev_tag="$t"; break; fi
+          done
+          if [ -z "$prev_tag" ]; then
+            echo "没有上一个 stable，跳过增量包"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prev_version=${prev_tag#v}
+          mkdir -p prev
+          gh release download "$prev_tag" --pattern 'zhongyu-toolbox-windows-v*.zip' --dir prev
+          prevzip=$(ls prev/zhongyu-toolbox-windows-v*.zip | grep -v -- '-update' | head -n1)
+          test -n "$prevzip"
+
+          rm -rf old new && mkdir -p old new
+          unzip -q "$prevzip" -d old
+          unzip -q "$newzip" -d new
+
+          node - "$prev_version" "$version" <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const crypto = require('node:crypto');
+
+          const [from, to] = process.argv.slice(2);
+          const walk = (dir, base = '', out = new Map()) => {
+            for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+              const rel = base ? `${base}/${e.name}` : e.name;
+              const full = path.join(dir, e.name);
+              if (e.isDirectory()) walk(full, rel, out);
+              else out.set(rel, crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex'));
+            }
+            return out;
+          };
+          const oldFiles = walk('old');
+          const newFiles = walk('new');
+          const changed = [...newFiles].filter(([rel, hash]) => oldFiles.get(rel) !== hash).map(([rel]) => rel);
+          const removed = [...oldFiles.keys()].filter((rel) => !newFiles.has(rel));
+
+          fs.writeFileSync('changed.txt', changed.map((r) => r + '\n').join(''));
+          fs.writeFileSync('removed.txt', removed.map((r) => r + '\n').join(''));
+          fs.writeFileSync('version.txt', to);
+          fs.writeFileSync('manifest.json', JSON.stringify({ from, to, removed }, null, 2));
+          console.log(`changed=${changed.length} removed=${removed.length}`);
+          NODE
+
+          if [ ! -s changed.txt ]; then
+            echo "没有文件变化，跳过增量包"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cp manifest.json new/manifest.json
+          ( cd new && { cat ../changed.txt; echo manifest.json; } | zip -q -X "../zhongyu-toolbox-windows-v${version}-update.zip" -@ )
+          ls -lh "zhongyu-toolbox-windows-v${version}-update.zip"
+          echo "skip=0" >> "$GITHUB_OUTPUT"
+          echo "prev=${prev_version}" >> "$GITHUB_OUTPUT"
+      - name: Build self-contained update exe
+        if: steps.build.outputs.skip == '0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          stub=$(ls dist-new/zhongyu_updater.exe)
+          node - "$stub" "zhongyu-toolbox-windows-v${version}-update.zip" "zhongyu-toolbox-windows-v${version}-update.exe" <<'NODE'
+          const fs = require('node:fs');
+          const [stubPath, zipPath, outPath] = process.argv.slice(2);
+          const stub = fs.readFileSync(stubPath);
+          const zip = fs.readFileSync(zipPath);
+          const footer = Buffer.alloc(16);
+          footer.write('TBUPDZIP', 0, 'ascii');
+          footer.writeUInt32LE(zip.length, 8);
+          fs.writeFileSync(outPath, Buffer.concat([stub, zip, footer]));
+          console.log('update.exe', (fs.statSync(outPath).size / 1024 / 1024).toFixed(1), 'MB');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.skip == '0'
+        with:
+          name: windows-delta
+          path: |
+            zhongyu-toolbox-windows-v*-update.zip
+            zhongyu-toolbox-windows-v*-update.exe
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.skip == '0'
+        with:
+          name: windows-delta-meta
+          path: |
+            changed.txt
+            removed.txt
+            version.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  homepage-initial:
+    runs-on: ubuntu-latest
+    needs:
+      - release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/publish-site
+        with:
+          releases-root: https://github.com/${{ github.repository }}
+
+  # 产物同步发布到自建 Gitea（Gitea 传完后再把站点链接切过去）。
+  # 需要仓库 Secret：GITEA_TOKEN（Gitea 访问令牌，write:repository 权限）。
+  gitea:
+    runs-on: ubuntu-latest
+    needs:
+      - release
+      - delta
+    permissions:
+      contents: read
+    outputs:
+      published: ${{ steps.upload.outputs.published }}
+    env:
+      GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+      GITEA_URL: https://git.loshop.com.cn
+      GITEA_REPO: LoshopStudio/ToolboxRelease
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Drop delta meta files
+        run: rm -f dist/changed.txt dist/removed.txt dist/version.txt dist/zhongyu_updater.exe
+      - name: Read version
+        id: meta
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Create or update the Gitea release
+        if: env.GITEA_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          api="$GITEA_URL/api/v1/repos/$GITEA_REPO"
+          auth="Authorization: token $GITEA_TOKEN"
+          # 发布说明与 GitHub Release 保持一致
+          if ! gh release view "$TAG" --json body -q .body > notes.md 2>/dev/null; then
+            echo "中育Toolbox ${TAG#v}" > notes.md
+          fi
+          body=$(node -e 'const fs=require("fs");const notes=fs.readFileSync("notes.md","utf8");process.stdout.write(JSON.stringify({tag_name:process.env.TAG,name:process.env.TAG,body:notes,draft:false,prerelease:false}))')
+          code=$(curl -sS -o create.json -w '%{http_code}' -X POST -H "$auth" -H 'Content-Type: application/json' -d "$body" "$api/releases")
+          case "$code" in
+            201)
+              id=$(node -e 'process.stdout.write(String(require("./create.json").id))')
+              ;;
+            409)
+              id=$(curl -sS -H "$auth" "$api/releases/tags/$TAG" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).id)))')
+              curl -sS -o /dev/null -X PATCH -H "$auth" -H 'Content-Type: application/json' -d "$body" "$api/releases/$id"
+              ;;
+            *)
+              echo "::error::创建 Gitea Release 失败（HTTP $code）"
+              cat create.json
+              exit 1
+              ;;
+          esac
+          echo "release_id=$id" >> "$GITHUB_ENV"
+      - name: Upload assets to Gitea
+        id: upload
+        if: env.GITEA_TOKEN != ''
+        timeout-minutes: 30
+        env:
+          # 单个文件单次上传的时间上限：超过就掐掉，隔一会儿重试
+          # 实测线上 30–177MB 的包 6–23 秒就传完，1 分钟足够；卡住就说明链路有问题
+          UPLOAD_TIMEOUT_SECONDS: '60'
+          UPLOAD_ATTEMPTS: '3'
+        run: |
+          set -euo pipefail
+          api="$GITEA_URL/api/v1/repos/$GITEA_REPO"
+          auth="Authorization: token $GITEA_TOKEN"
+
+          # 上传单个文件：单次最多 UPLOAD_TIMEOUT_SECONDS 秒，失败/超时最多重试 UPLOAD_ATTEMPTS 次
+          upload_one() {
+            local f="$1" name="$2" attempt started elapsed rc code
+            for (( attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++ )); do
+              started=$(date +%s)
+              set +e
+              code=$(curl -sS --http1.1 \
+                --max-time "$UPLOAD_TIMEOUT_SECONDS" \
+                --speed-limit 10240 --speed-time 30 \
+                -o asset.json -w '%{http_code}' -X POST -H "$auth" \
+                -F "attachment=@$f" "$api/releases/$release_id/assets?name=$name")
+              rc=$?
+              set -e
+              elapsed=$(( $(date +%s) - started ))
+
+              case "${rc}:${code}" in
+                0:201) echo "  done   $name in ${elapsed}s"; return 0 ;;
+                0:409) echo "  exists $name (${elapsed}s)"; return 0 ;;
+                0:413)
+                  echo "::error::Gitea 拒收 $name（HTTP 413）。调大 nginx 的 client_max_body_size，以及 Gitea app.ini 的 [server] UPLOAD_FILE_MAX_SIZE / [attachment] MAX_SIZE。"
+                  return 2
+                  ;;
+              esac
+
+              # 超时/断流时服务端可能其实已经收完，先查一次，避免重复上传
+              if curl -sS -H "$auth" "$api/releases/$release_id/assets" | grep -Fq "\"name\":\"$name\""; then
+                echo "  exists $name（服务端已有该附件，跳过重试）"
+                return 0
+              fi
+
+              if [ "$rc" -ne 0 ]; then
+                echo "::warning::$name 第 $attempt 次上传未成功：curl 退出码 $rc，耗时 ${elapsed}s（单次上限 ${UPLOAD_TIMEOUT_SECONDS}s）"
+              else
+                echo "::warning::$name 第 $attempt 次上传未成功：HTTP $code，耗时 ${elapsed}s"
+                cat asset.json 2>/dev/null || true
+              fi
+              if [ "$attempt" -lt "$UPLOAD_ATTEMPTS" ]; then
+                sleep $(( attempt * 10 ))
+              fi
+            done
+            echo "::error::$name 连续 ${UPLOAD_ATTEMPTS} 次上传失败，放弃"
+            return 1
+          }
+
+          # Gitea 允许同名附件并存，重跑时先取已有附件名跳过。
+          existing=$(curl -sS -H "$auth" "$api/releases/$release_id/assets" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).map(a=>a.name).join("\n"))}catch{}})')
+          shopt -s nullglob
+          # 小的先传：早点看到日志，大包失败时其余也已就位。
+          while IFS= read -r f; do
+            name=$(basename "$f")
+            size=$(du -h "$f" | cut -f1)
+            if printf '%s\n' "$existing" | grep -Fxq "$name"; then
+              echo "exists   $name"
+              continue
+            fi
+            echo "upload   $name ($size；单次上限 ${UPLOAD_TIMEOUT_SECONDS}s，最多 ${UPLOAD_ATTEMPTS} 次)"
+            upload_one "$f" "$name" || exit 1
+          done < <(for f in dist/*; do printf '%s\t%s\n' "$(stat -c %s "$f")" "$f"; done | sort -n | cut -f2-)
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  # Gitea 传完后，把站点链接切到 Gitea，重置一次 homepage 分支。
+  homepage:
+    runs-on: ubuntu-latest
+    needs:
+      - gitea
+    if: needs.gitea.outputs.published == 'true'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/publish-site
+        with:
+          releases-root: https://git.loshop.com.cn/LoshopStudio/ToolboxRelease
+
+  # 安装包同步传到中育 OSS：应用内更新直连 OSS，不受 Gitea 跨境速度影响。
+  # 需要仓库 Secret：ZY_USER / ZY_PASS（学校默认 sxz，可用仓库变量 ZY_SCHOOL 覆盖）。
+  # 失败只告警，链接自动回落 Gitea，不阻塞发版。
+  zy-oss:
+    runs-on: ubuntu-latest
+    needs:
+      - release
+      - delta
+    outputs:
+      urls: ${{ steps.upload.outputs.urls }}
+    env:
+      ZY_USER: ${{ secrets.ZY_USER }}
+      ZY_PASS: ${{ secrets.ZY_PASS }}
+      ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'sxz' }}
+      ZY_API_PROXY: https://hagateway.loshop.com.cn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload packages to ZY OSS
+        id: upload
+        if: env.ZY_USER != ''
+        run: |
+          set -uo pipefail
+          if ! node tool/upload_oss.mjs --dir dist --fc manage_v2 --out oss-urls.json; then
+            echo "::warning::OSS 上传失败，本次版本的应用内更新链接将回落到 Gitea"
+            exit 0
+          fi
+          urls=$(node -e 'process.stdout.write(JSON.stringify(require("./oss-urls.json")))')
+          echo "urls=$urls" >> "$GITHUB_OUTPUT"
+          echo "已上传 $(node -e 'process.stdout.write(String(Object.keys(require("./oss-urls.json")).length))') 个文件到 OSS"
+      - name: Missing credentials notice
+        if: env.ZY_USER == ''
+        run: echo "::warning::未配置 ZY_USER / ZY_PASS，跳过 OSS 上传（更新链接回落 Gitea）"
+
+  # 发版完成后把版本上报给 TBT API，客户端据此检查更新。
+  # 需要仓库 Secret：TB_ACTION_SECRET（= TBT 后台 secret_action）。
+  report-to-tbtapi:
+    runs-on: ubuntu-latest
+    needs:
+      - gitea
+      - delta
+      - zy-oss
+    # delta / gitea / oss 出问题也不能挡住版本上报：客户端靠这条记录才知道有新版本
+    if: always() && !cancelled()
+    env:
+      TB_ACTION_SECRET: ${{ secrets.TB_ACTION_SECRET }}
+      GITEA_BASE: https://git.loshop.com.cn/LoshopStudio/ToolboxRelease
+      PREV_VERSION: ${{ needs.delta.outputs.prev }}
+      OSS_URLS: ${{ needs.zy-oss.outputs.urls }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Report stable version to TBT API
+        if: env.TB_ACTION_SECRET != ''
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
+          test -n "$version"
+          TAG="v${version}" node tool/report_stable.mjs
+      - name: Missing secret notice
+        if: env.TB_ACTION_SECRET == ''
+        run: echo "::warning::未配置 TB_ACTION_SECRET，跳过版本上报（客户端将看不到这个版本）"

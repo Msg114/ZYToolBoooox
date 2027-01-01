@@ -1,0 +1,97 @@
+name: Prepare release PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version name, for example 1.2.3 (build number increments automatically)
+        required: true
+        type: string
+      changelog:
+        description: 'Release notes. This field is single-line: write \n where a line break goes (gh CLI can pass real newlines).'
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Validate inputs and update release metadata
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_NOTES: ${{ inputs.changelog }}
+        run: |
+          git fetch origin main
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+
+          const version = process.env.RELEASE_VERSION.trim();
+          // workflow_dispatch 的文本输入框是单行的，允许用 \n 表示换行；
+          // 用 gh CLI / API 传进来的真实换行原样保留。
+          const notes = process.env.RELEASE_NOTES.replace(/\\r\\n/g, '\n')
+            .replace(/\\n/g, '\n')
+            .trim();
+          if (!/^\d+\.\d+\.\d+$/.test(version)) {
+            throw new Error('Version must use MAJOR.MINOR.PATCH, for example 1.2.3');
+          }
+          if (!notes) throw new Error('Release notes cannot be empty');
+
+          const pubspec = fs.readFileSync('pubspec.yaml', 'utf8');
+          const match = pubspec.match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/m);
+          if (!match) throw new Error('Could not parse pubspec.yaml version: x.y.z+build');
+          const mainPubspec = execFileSync('git', ['show', 'origin/main:pubspec.yaml'], { encoding: 'utf8' });
+          const mainMatch = mainPubspec.match(/^version:\s*(\d+\.\d+\.\d+)\+(\d+)\s*$/m);
+          if (!mainMatch) throw new Error('Could not parse main pubspec.yaml version: x.y.z+build');
+          const nextBuild = Math.max(Number(match[2]), Number(mainMatch[2])) + 1;
+          if (!Number.isSafeInteger(nextBuild)) throw new Error('Build number is out of range');
+          fs.writeFileSync(
+            'pubspec.yaml',
+            pubspec.replace(/^version:.*$/m, `version: ${version}+${nextBuild}`),
+          );
+
+          const configPath = 'lib/core/config/app_config.dart';
+          const config = fs.readFileSync(configPath, 'utf8');
+          const appVersionPattern = /static const String appVersion = '[^']+';/;
+          if (!appVersionPattern.test(config)) {
+            throw new Error('Could not find AppConfig.appVersion');
+          }
+          const updatedConfig = config.replace(
+            appVersionPattern,
+            `static const String appVersion = '${version}';`,
+          );
+          fs.writeFileSync(configPath, updatedConfig);
+
+          const changelogPath = 'assets/changelog.json';
+          const changelog = JSON.parse(fs.readFileSync(changelogPath, 'utf8'));
+          if (!Array.isArray(changelog.changelog)) throw new Error('Invalid changelog.json format');
+          changelog.changelog = [
+            { version, text: notes },
+            ...changelog.changelog.filter((entry) => entry.version !== version),
+          ];
+          fs.writeFileSync(changelogPath, `${JSON.stringify(changelog, null, 2)}\n`);
+          NODE
+
+      - name: Commit release metadata and force-update main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.yaml lib/core/config/app_config.dart assets/changelog.json
+          git commit -m "chore(release): v${RELEASE_VERSION}"
+          git push origin HEAD:main --force
+          gh workflow run publish-release.yml --ref main
