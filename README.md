@@ -1,21 +1,29 @@
 # 中育ToolDock（ZYToolDock）
 
-基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.7**。
+基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.7.0**。
 
 仓库：<https://github.com/Msg114/ZYToolDock>
 
 ## 下载与更新
 
 - 安装包发布在 GitHub Releases：<https://github.com/Msg114/ZYToolDock/releases>
-- 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.7-mod`），包含：
-  - `zhongyu-tooldock-android-v1.6.7-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
-  - `zhongyu-tooldock-windows-v1.6.7-setup.exe`
-  - `zhongyu-tooldock-windows-v1.6.7.zip`（用于应用内 Windows 更新）
+- 发布标签格式：`v<版本号>-mod`（当前为 `v1.7.0-mod`），包含：
+  - `zhongyu-tooldock-android-v1.7.0-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
+  - `zhongyu-tooldock-windows-v1.7.0-setup.exe`
+  - `zhongyu-tooldock-windows-v1.7.0.zip`（用于应用内 Windows 更新）
 - 应用内「检查更新」会读取本仓库的 `update/stable/<platform>.json`（读取失败时回退 jsDelivr CDN），不再访问 Loshop 的版本检查接口。
-- 安装包下载：配置 `ZY_USER` / `ZY_PASS` 后构建流程自动上传到中育 OSS（`ezy-sxz.oss-cn-hangzhou.aliyuncs.com`），更新配置写 OSS 直链并把 GitHub Release 作为备用镜像；未配置则继续使用 GitHub。
+- 安装包下载：配置 `ZY_USER` / `ZY_PASS` 后构建流程自动上传到中育 OSS（`ezy-bjbsz.oss-cn-beijing.aliyuncs.com`），更新配置写 OSS 直链并把 GitHub Release 作为备用镜像；未配置则继续使用 GitHub。
 - 代码推送到 `main` 后会自动触发 GitHub Actions 的 `Build mod packages`，编译 Android APK + Windows 安装包并发布到对应版本的 Release。
 
 ## 更新记录
+
+### 1.7.0
+
+- 修复 Windows 桌面端检查更新 404，兼容 `win.json` 与 `windows.json`
+- 应用内更新优先从中育 OSS 下载，GitHub Release 作为备用源；更新配置读取失败回退 jsDelivr
+- 构建流程自动上传安装包到中育 OSS 并同步更新配置
+- 修复 `TB_CLIENT_SECRET` 含换行时 Android 编译失败
+- Release 标题去掉“魔改版”字样
 
 ### 1.6.7
 

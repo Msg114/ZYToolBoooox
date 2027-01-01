@@ -114,11 +114,14 @@ jobs:
       - run: flutter pub get
       - name: Build APK
         shell: bash
+        env:
+          TB_CLIENT_SECRET: ${{ secrets.TB_CLIENT_SECRET }}
         run: |
           set -euo pipefail
+          tb_secret=$(printf '%s' "${TB_CLIENT_SECRET:-}" | tr -d '[:space:]')
           flutter build apk --release --no-tree-shake-icons \
             --dart-define=TB_CHANNEL=stable \
-            --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'
+            --dart-define=TB_SIGN_SECRET="$tb_secret"
       - name: Free disk space before packaging
         shell: bash
         run: |
@@ -164,10 +167,11 @@ jobs:
       - run: flutter pub get
       - name: Build Windows release
         shell: pwsh
-        run: >-
-          flutter build windows --release --no-tree-shake-icons
-          --dart-define=TB_CHANNEL=stable
-          --dart-define=TB_SIGN_SECRET='${{ secrets.TB_CLIENT_SECRET }}'
+        env:
+          TB_CLIENT_SECRET: ${{ secrets.TB_CLIENT_SECRET }}
+        run: |
+          $tbSecret = ("$env:TB_CLIENT_SECRET" -replace '\s+', '')
+          flutter build windows --release --no-tree-shake-icons --dart-define=TB_CHANNEL=stable "--dart-define=TB_SIGN_SECRET=$tbSecret"
       - name: Build Go updater
         shell: pwsh
         working-directory: updater
