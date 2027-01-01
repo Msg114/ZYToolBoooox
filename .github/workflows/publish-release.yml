@@ -1,20 +1,8 @@
 name: Build and publish release
 
+# 魔改仓库没有上游的签名、发布与站点密钥，禁止 push 自动构建/发布；仅保留手动触发。
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/publish-release.yml
-      - ios/**
-      - macos/**
-      - windows/**
-      - installer/**
-      - pubspec.yaml
-      - lib/core/config/app_config.dart
-      - lib/features/study/**
-      - assets/changelog.json
 
 permissions:
   contents: write

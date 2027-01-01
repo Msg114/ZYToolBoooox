@@ -4,14 +4,8 @@ name: Dev build
 # 版本号 YY.MM.DD.hh.mm，直接分片传到 TBT API（不上 Gitea、不发 Release）。
 # 契约见 docs/v2-refactor-plan.md §6.2。
 
+# 魔改仓库没有上游的 dev 发布密钥，禁止 push 自动构建；仅保留手动触发。
 on:
-  push:
-    branches:
-      - dev
-    paths-ignore:
-      - 'docs/**'
-      - 'site/**'
-      - '**.md'
   workflow_dispatch:
 
 concurrency:
