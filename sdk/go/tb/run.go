@@ -45,7 +45,7 @@ func Run(app App) {
 		app.Static(registry)
 	}
 
-	s := newSession(app, registry, initMessage.Payload.PluginID, initMessage.Payload.DataDir, reader)
+	s := newSession(app, registry, initMessage.Payload.PluginID, initMessage.Payload.DataDir, initMessage.Payload.Host, reader)
 	s.ctx = &Ctx{s: s}
 	if app.OnStart != nil {
 		app.OnStart(s.ctx)

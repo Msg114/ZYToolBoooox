@@ -1,34 +1,47 @@
 # 中育 Toolbox 插件
 
-新插件一律用 **Node/JS**：普通 npm 包 + 声明式 UI 树，宿主用内置 Node 运行，
-把节点树物化成 Flutter Widget。
+当前宿主只支持 **Go 插件**：每个插件是一个独立的 Go 可执行文件，通过 stdio NDJSON
+与宿主通信，宿主把节点树物化为 Flutter Widget。
 
-- [方案与协议](../docs/plugin_node_bridge.md)
-- [模板工程](template-node/)（esbuild 单文件）
-- [获取用户名示例](js-example/)
-- [个人信息示例](js-profile/)（含换头像 / 改姓名）
+- 运行时与 SDK：[sdk/go/tb](../sdk/go/tb)
+- Go 示例：[go-example](go-example)
+- 个人信息（Go 版）：[go-profile](go-profile)
+- 获取用户名示例（Go 版）：[go-username-example](go-username-example)
+- 方案说明：[docs/plugin_go_runtime_plan.md](../docs/plugin_go_runtime_plan.md)
 
-## 最快开始
+## 打包
 
 ```powershell
-cp -r plugin/template-node plugin/my-plugin
-cd plugin/my-plugin
-npm install
-npm run build
-npm run pack
+.\tool\build_go_plugin.ps1 -Dir plugin\go-profile
 ```
 
-生成的 `dist/<id>.zytbplugin` 在 App「设置 → 插件 → 导入」安装。
+插件包为 `.zytbplugin`（zip），包含：
 
-## 规则
+```
+manifest.json
+static.json
+bin/windows-amd64/plugin.exe
+bin/arm64-v8a/plugin
+```
 
-- `package.json` 的 `zytb` 字段是唯一事实来源（打包时生成 `manifest.json`）；
-- `runtime` 只支持 `node`；
-- 默认 `bundle: esbuild`，安装期不跑 npm；
-- 颜色/字号用语义 token（`primary`、`titleMedium`），跟随宿主主题；
-- 插件拥有 Node 的全部能力，只安装可信来源。
+- `manifest.json` 由 `plugin.json` 生成，`runtime` 固定为 `go`，`bin` 声明各平台二进制路径；
+- `static.json` 由桌面端运行插件 `--declare` 生成（安装时宿主也会重新执行 declare）；
+- Android 包必须自带 `static.json`，由 `pluginhost` 解压并执行 `bin/<abi>/plugin`；
+- 主页等入口、页面与按钮全部由 Go 代码里的 `registry.Page` / `registry.Action` 声明。
+
+## 个人信息宿主能力
+
+Go SDK 提供 `ctx.Profile()`：
+
+| 方法 | 说明 |
+| --- | --- |
+| `Get()` | 读取当前账号 zytbapi 个人资料 |
+| `Update(map)` | 修改姓、名、头像地址 |
+| `UploadAvatar()` | 让宿主选图并上传 OSS，返回头像 URL |
+
+签名、登录 token 和 OSS 上传都在宿主 Dart 侧完成，插件不接触密钥。
 
 ## 历史
 
-`plugin/template`、`plugin/example`、`plugin/profile` 是旧的 EVC（dart_eval）
-版本，仅作迁移参考；新版本宿主**不再加载**这些包。
+`plugin/example`、`plugin/profile`、`plugin/js-*`、`plugin/template*` 是旧版 EVC/Node 示例，
+仅作迁移参考；当前宿主不再加载这些包。

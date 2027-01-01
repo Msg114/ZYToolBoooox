@@ -1,5 +1,5 @@
 
 
-(com.zhongyu.toolbox.example.username@1.0.1)[插件DEMO]插件DEMO
+(com.zhongyu.toolbox.example.username@1.1.0)[插件DEMO]插件DEMO
 
-(com.zhongyu.toolbox.profile@1.0.9)[个人信息]查看和编辑当前账号的个人信息。
+(com.zhongyu.toolbox.profile@1.1.0)[个人信息]查看和编辑当前账号的个人信息。

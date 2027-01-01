@@ -2,21 +2,21 @@
   "channel": "stable",
   "platform": "windows",
   "latest": {
-    "version": "1.6.5",
-    "build": 1027,
-    "publishedAt": 1798771200,
-    "changelog": "相对 1.6.1 的改动：\n- 应用内更新改为从本仓库检测，并从 GitHub Releases 下载安装包\n- 重新启用插件系统：插件索引与插件包迁移到本仓库，主页头像可点击进入个人信息插件页，设置页新增插件管理入口；Android 安装包内置插件主机\n- 主页新增「教师分享」入口；新测评错误学生姓名解析内嵌主程序，不再依赖外部代理\n- 图库支持多选：左上角预览、右下角复选框，Windows 支持拖动框选与 Ctrl 多选、右键保留详情/删除菜单；选中后在右下角弹出批量操作菜单\n- 图库重写上传逻辑，支持 GIF 原图上传\n- 云笔记新增按时间、按名称排序\n- 修复问题反馈、版本信息等界面细节\n",
+    "version": "1.6.6",
+    "build": 1028,
+    "publishedAt": 1798793000,
+    "changelog": "插件系统补齐宿主侧个人信息接口（读取/更新资料、选图上传头像）\n官方两个插件重写为 Go 1.1.0：个人信息、获取用户名示例\n修复旧版 EVC 插件在 Go 运行时下无法加载的问题",
     "hasUpdate": true,
     "force": false
   },
   "assets": {
     "installer": {
-      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.5-mod/zhongyu-toolbox-windows-v1.6.5-setup.exe",
+      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6-setup.exe",
       "size": 0,
       "sha256": ""
     },
     "portable": {
-      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.5-mod/zhongyu-toolbox-windows-v1.6.5.zip",
+      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6.zip",
       "size": 0,
       "sha256": ""
     }

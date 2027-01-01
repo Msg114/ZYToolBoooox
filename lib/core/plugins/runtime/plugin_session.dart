@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'js_node_spec.dart';
 import 'plugin_error.dart';
 import 'plugin_host_bridge.dart';
+import '../plugin_profile_service.dart';
 
 /// 传给插件的宿主信息。注意：token 不在其中，由宿主代理请求时注入。
 @immutable
@@ -707,6 +708,23 @@ class PluginSession {
         return null;
       case 'account.current':
         return _host.toJson();
+      case 'profile.get':
+        return PluginProfileService.getProfile(
+          school: _host.schoolCode,
+          userId: _host.userId,
+          apiBaseUrl: _host.apiBaseUrl,
+        );
+      case 'profile.update':
+        return PluginProfileService.updateProfile(
+          school: _host.schoolCode,
+          userId: _host.userId,
+          apiBaseUrl: _host.apiBaseUrl,
+          surname: args['surname']?.toString(),
+          name: args['name']?.toString(),
+          picture: args['picture']?.toString(),
+        );
+      case 'profile.uploadAvatar':
+        return PluginProfileService.uploadAvatar(userId: _host.userId);
       default:
         throw PluginRuntimeException('未知宿主方法：$method');
     }

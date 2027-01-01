@@ -1,0 +1,11 @@
+{
+  "id": "com.zhongyu.toolbox.example.username",
+  "name": "获取用户名示例",
+  "version": "1.1.0",
+  "author": "ZhongYuToolBox",
+  "description": "调用 User/GetInfoAsync 获取当前登录账号的用户名（Go 插件）。",
+  "bin": {
+    "windows-amd64": "bin/windows-amd64/plugin.exe",
+    "arm64-v8a": "bin/arm64-v8a/plugin"
+  }
+}

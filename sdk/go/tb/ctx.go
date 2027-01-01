@@ -111,6 +111,26 @@ func (s *State) Bool() bool {
 // DataDir 是插件私有目录（宿主传入）。
 func (c *Ctx) DataDir() string { return c.s.dataDir }
 
+// Host 返回宿主传入的账号与页面上下文（username/displayName/userId/schoolName 等）。
+func (c *Ctx) Host() map[string]any {
+	if c.s.host == nil {
+		return map[string]any{}
+	}
+	return c.s.host
+}
+
+// HostString 读取宿主上下文字符串字段，缺失时返回空串。
+func (c *Ctx) HostString(key string) string {
+	value, ok := c.s.host[key]
+	if !ok || value == nil {
+		return ""
+	}
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return fmt.Sprint(value)
+}
+
 // Refresh 让宿主用当前节点树替换该节点（用于非属性数据变化）。
 func (c *Ctx) Refresh(node *Node) {
 	if node == nil || node.s == nil {

@@ -14,6 +14,7 @@ type Props map[string]any
 type Node struct {
 	mu       sync.Mutex
 	id       string
+	key      string
 	typ      string
 	props    Props
 	children []*Node
@@ -128,6 +129,14 @@ func (n *Node) Set(key string, value any) *Node {
 // SetText 是 Set("text", v) 的快捷方式。
 func (n *Node) SetText(text string) *Node { return n.Set("text", text) }
 
+// Key 设置节点在宿主组件树中的稳定 key（用于 TextField 等需要保持状态的组件）。
+func (n *Node) Key(key string) *Node {
+	n.mu.Lock()
+	n.key = key
+	n.mu.Unlock()
+	return n
+}
+
 // SetEnabled 控制按钮/输入框可用状态。
 func (n *Node) SetEnabled(enabled bool) *Node { return n.Set("disabled", !enabled) }
 
@@ -240,6 +249,7 @@ func (n *Node) snapshot() *wireNode {
 	}
 	return &wireNode{
 		ID:       n.id,
+		Key:      n.key,
 		Type:     n.typ,
 		Props:    props,
 		Children: children,

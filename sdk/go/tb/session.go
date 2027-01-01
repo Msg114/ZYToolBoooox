@@ -14,6 +14,7 @@ import (
 
 type wireNode struct {
 	ID       string         `json:"id"`
+	Key      string         `json:"key,omitempty"`
 	Type     string         `json:"type"`
 	Props    map[string]any `json:"props,omitempty"`
 	Children []*wireNode    `json:"children,omitempty"`
@@ -70,9 +71,10 @@ type session struct {
 
 	pluginID string
 	dataDir  string
+	host     map[string]any
 }
 
-func newSession(app App, reg *Registry, pluginID, dataDir string, reader *bufio.Reader) *session {
+func newSession(app App, reg *Registry, pluginID, dataDir string, host map[string]any, reader *bufio.Reader) *session {
 	return &session{
 		app:           app,
 		reg:           reg,
@@ -87,6 +89,7 @@ func newSession(app App, reg *Registry, pluginID, dataDir string, reader *bufio.
 		eventHandlers: map[int64]eventSubscription{},
 		pluginID:      pluginID,
 		dataDir:       dataDir,
+		host:          host,
 	}
 }
 

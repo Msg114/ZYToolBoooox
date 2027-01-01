@@ -57,8 +57,14 @@ func (r *Registry) Page(id, title, icon string, handler func(*Ctx) *Node) {
 }
 
 func (r *Registry) Action(id, posID, label, icon, pageID string) {
+	r.ActionWithOptions(id, posID, label, icon, pageID, 0, false)
+}
+
+// ActionWithOptions 注册带排序与替换原生入口选项的静态动作。
+func (r *Registry) ActionWithOptions(id, posID, label, icon, pageID string, order int, replacesNative bool) {
 	r.actions = append(r.actions, ActionDef{
 		ID: id, PosID: posID, Label: label, Icon: icon, PageID: pageID,
+		Order: order, ReplacesNative: replacesNative,
 	})
 }
 

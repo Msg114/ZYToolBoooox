@@ -1,20 +1,28 @@
 # 中育Toolbox · 魔改版（ZYToolBoooox）
 
-基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.5**。
+基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.6**。
 
 仓库：<https://github.com/Msg114/ZYToolBoooox>
 
 ## 下载与更新
 
 - 安装包发布在 GitHub Releases：<https://github.com/Msg114/ZYToolBoooox/releases>
-- 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.5-mod`），包含：
-  - `zhongyu-toolbox-android-v1.6.5-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
-  - `zhongyu-toolbox-windows-v1.6.5-setup.exe`
-  - `zhongyu-toolbox-windows-v1.6.5.zip`（用于应用内 Windows 更新）
+- 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.6-mod`），包含：
+  - `zhongyu-toolbox-android-v1.6.6-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
+  - `zhongyu-toolbox-windows-v1.6.6-setup.exe`
+  - `zhongyu-toolbox-windows-v1.6.6.zip`（用于应用内 Windows 更新）
 - 应用内「检查更新」会读取本仓库的 `update/stable/<platform>.json`，再从 GitHub Releases 下载对应安装包；不再访问 Loshop 的版本检查接口。
 - 代码推送到 `main` 后会自动触发 GitHub Actions 的 `Build mod packages`，编译 Android APK + Windows 安装包并发布到对应版本的 Release。
 
-## 1.6.5 相对 1.6.1 的改动
+## 更新记录
+
+### 1.6.6
+
+- 插件宿主新增个人信息接口：读取/更新资料、选图上传头像（`ctx.Profile()`）
+- 官方插件重写为 Go 1.1.0：个人信息、获取用户名示例，替换旧 EVC 包
+- 修复旧版 EVC 插件在 Go 运行时下无法加载的问题
+
+### 1.6.5 相对 1.6.1 的改动
 
 - **更新系统**：更新检测改为读取本仓库 `update/stable/*.json`，下载跳转本仓库 Releases；自动构建工作流 `Build mod packages` 支持手动触发和 push `main` 自动触发。
 - **插件系统**：重新启用插件功能；插件索引与插件包已从 `git.loshop.com.cn` 迁移到本仓库 `plugins/`；设置页新增「插件管理」；主页头像/用户卡可点击打开 `Homepage:UserCard` 插件页；Android 安装包自动内置并安装 `pluginhost.apk`。
@@ -23,7 +31,7 @@
 - **图库 GIF 上传**：上传逻辑重写，允许选择 GIF 并跳过水印重编码，以原图上传（`image/gif`）。
 - **云笔记排序**：新增排序按钮（位于「按文件夹」/「全部笔记」按钮左侧），支持按时间（最新/最早在前）和按名称（A→Z/Z→A）排序；文件夹浏览时文件夹保持在前。
 - **新测评错误学生姓名**：解析逻辑直接内嵌主程序，兼容字符串 ID 和对象格式，不再依赖外部 `zytb_name_proxy.exe` 代理进程。
-- **版本与依赖**：版本号提升到 `1.6.5+1027`；禁用 Loshop 自动更新检查，默认插件源改为本仓库；应用内「官网下载」指向本仓库 Releases。
+- **版本与依赖**：版本号提升到 `1.6.5+1027`（后续 1.6.6 为插件宿主更新）；禁用 Loshop 自动更新检查，默认插件源改为本仓库；应用内「官网下载」指向本仓库 Releases。
 
 ## 功能架构
 
@@ -96,10 +104,13 @@
 ### 插件系统
 
 - 默认插件索引源：<https://raw.githubusercontent.com/Msg114/ZYToolBoooox/main/plugins/index.txt>
-- 已迁移插件：`com.zhongyu.toolbox.profile`（个人信息）、`com.zhongyu.toolbox.example.username`（获取用户名示例），文件位于本仓库 `plugins/`
+- 官方插件已重写为 Go 1.1.0 并放在本仓库 `plugins/`：
+  - `com.zhongyu.toolbox.profile`（个人信息）：读取/修改姓名、更换头像（宿主侧完成签名与 OSS 上传）
+  - `com.zhongyu.toolbox.example.username`（获取用户名示例）：调用 `User/GetInfoAsync`
+  - 源码分别位于 `plugin/go-profile`、`plugin/go-username-example`
 - 设置页「插件管理」：安装/启用/卸载插件、管理插件源、自动更新、插件账号
 - 首页用户卡支持 `Homepage:UserCard` 插件入口
-- 插件运行框架当前只支持 **Go 插件**（`runtime: go`）；老版本 EVC 插件已不兼容，需要移植为 Go 插件（`plugin/go-example`、`sdk/go/tb` 提供示例与 SDK）
+- 插件运行框架只支持 **Go 插件**（`runtime: go`），Go SDK 位于 `sdk/go/tb`，提供 `ctx.Profile()` 等宿主能力
 - Android 构建会自动编译 `pluginhost.apk` 并打包进主 App，首次打开插件时提示安装插件主机（与主 App 同签名）
 
 ### MCP 服务

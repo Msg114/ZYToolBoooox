@@ -1,0 +1,11 @@
+{
+  "id": "com.zhongyu.toolbox.profile",
+  "name": "个人信息",
+  "version": "1.1.0",
+  "author": "ZhongYuToolBox",
+  "description": "查看和编辑当前账号的个人信息（Go 插件，含头像修改）。",
+  "bin": {
+    "windows-amd64": "bin/windows-amd64/plugin.exe",
+    "arm64-v8a": "bin/arm64-v8a/plugin"
+  }
+}
