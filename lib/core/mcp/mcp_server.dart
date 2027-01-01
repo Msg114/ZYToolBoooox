@@ -170,7 +170,7 @@ class McpHttpServer {
         );
         await _writeJson(request.response, {
           'error': 'unauthorized',
-          'message': '缺少或错误的 MCP 令牌。请在 中育Toolbox → MCP 服务 页面复制完整地址与请求头。',
+          'message': '缺少或错误的 MCP 令牌。请在 中育ToolDock → MCP 服务 页面复制完整地址与请求头。',
         }, statusCode: 401);
         return;
       }
@@ -419,7 +419,7 @@ class McpHttpServer {
     return '''<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>中育Toolbox · MCP</title>
+<title>中育ToolDock · MCP</title>
 <style>
   body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
          background:#f7f8fa; color:#1b1f24; margin:0; padding:32px; }
@@ -434,7 +434,7 @@ class McpHttpServer {
   ul { padding-left:20px; line-height:1.9; }
 </style></head>
 <body><div class="card">
-  <h1>中育Toolbox · MCP 服务</h1>
+  <h1>中育ToolDock · MCP 服务</h1>
   <div class="row ok">● 正在运行</div>
   <div class="row">端点：<code>http://127.0.0.1:$_port/mcp</code></div>
   <div class="row">工具：<b>$toolCount</b> 个　请求：<b>$_requestCount</b> 次</div>

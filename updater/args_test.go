@@ -8,8 +8,8 @@ func TestQuoteArg(t *testing.T) {
 		want string
 	}{
 		// 结尾反斜杠必须翻倍，否则会转义掉收尾引号，把后面参数吞进来
-		{`C:\Program Files\中育ToolBox\`, `"C:\Program Files\中育ToolBox\\"`},
-		{`C:\Program Files\中育ToolBox`, `"C:\Program Files\中育ToolBox"`},
+		{`C:\Program Files\中育ToolDock\`, `"C:\Program Files\中育ToolDock\\"`},
+		{`C:\Program Files\中育ToolDock`, `"C:\Program Files\中育ToolDock"`},
 		{`D:\Apps\ToolBox`, `D:\Apps\ToolBox`},
 		{``, `""`},
 		{`a"b c`, `"a\"b c"`},

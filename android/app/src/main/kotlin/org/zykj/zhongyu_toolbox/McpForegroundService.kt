@@ -155,9 +155,9 @@ class McpForegroundService : Service() {
             .setContentTitle("MCP 服务运行中")
             .setContentText(
                 if (port > 0) {
-                    "端口 $port · 点击返回中育Toolbox"
+                    "端口 $port · 点击返回中育ToolDock"
                 } else {
-                    "点击返回中育Toolbox"
+                    "点击返回中育ToolDock"
                 },
             )
             .setSmallIcon(R.drawable.ic_mcp_service)

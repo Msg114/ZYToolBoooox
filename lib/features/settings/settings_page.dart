@@ -415,7 +415,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   Md3eTile(
                     icon: Icons.description_outlined,
                     title: '用户协议',
-                    subtitle: '与安装包一致的《中育Toolbox 客户端安装协议》',
+                    subtitle: '与安装包一致的《中育ToolDock 客户端安装协议》',
                     showChevron: true,
                     onTap: () => context.push(AgreementPage.route),
                   ),

@@ -309,7 +309,7 @@ func findUpdateZip() string {
 	return best
 }
 
-// installDirFromRegistry 从「应用和功能」里找中育Toolbox 的安装目录
+// installDirFromRegistry 从「应用和功能」里找中育ToolDock 的安装目录
 func installDirFromRegistry() string {
 	roots := []struct {
 		root registry.Key
@@ -340,7 +340,9 @@ func installDirFromRegistry() string {
 			if locErr != nil || loc == "" {
 				continue
 			}
-			if !strings.Contains(strings.ToLower(display), "toolbox") {
+			lowerDisplay := strings.ToLower(display)
+			if !strings.Contains(lowerDisplay, "tooldock") &&
+				!strings.Contains(lowerDisplay, "toolbox") {
 				continue
 			}
 			if _, err := os.Stat(filepath.Join(loc, flagExeName)); err == nil {

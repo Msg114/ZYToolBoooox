@@ -1,4 +1,4 @@
-# 中育Toolbox Windows 更新器
+# 中育ToolDock Windows 更新器
 #
 # 由客户端在下载完更新包后启动：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File update.ps1 `
@@ -80,7 +80,7 @@ function Update-UninstallEntry {
             if ($props.InstallLocation.TrimEnd('\') -ne $targetPath) { return }
             try {
                 Set-ItemProperty -Path $_.PSPath -Name DisplayVersion -Value $NewVersion -ErrorAction Stop
-                # DisplayName 形如「中育ToolBox 版本 1.4.1」，把版本尾巴一起换掉
+                # DisplayName 形如「中育ToolDock 版本 1.4.1」，把版本尾巴一起换掉
                 if ($props.DisplayName -match '版本') {
                     $newName = $props.DisplayName -replace '版本\s*[\d.]+.*$', "版本 $NewVersion"
                     Set-ItemProperty -Path $_.PSPath -Name DisplayName -Value $newName -ErrorAction Stop

@@ -16,7 +16,7 @@ void main() {
   });
 
   test('标题、版本、生效日期都在', () {
-    expect(document.title, contains('中育Toolbox'));
+    expect(document.title, contains('中育ToolDock'));
     expect(document.title, contains('协议'));
     expect(document.version, isNotEmpty);
     expect(document.effectiveDate, isNotEmpty);

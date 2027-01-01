@@ -51,7 +51,7 @@ class McpProtocol {
   McpProtocol({
     required this.registry,
     this.serverName = 'zhongyu-toolbox',
-    this.serverTitle = '中育Toolbox',
+    this.serverTitle = '中育ToolDock',
     this.serverVersion = '9.9.9',
     this.instructions = '',
     this.resourceList,

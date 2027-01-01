@@ -6,7 +6,7 @@ import '../../core/network/api_client.dart';
 /// 上传图片后向服务端报备（泄露溯源用）。
 ///
 /// 对应接口：`POST /api/services/app/StoreAppControl/RecordPicturesAsync`
-/// 官方 App 的 appName 是「随身答」，本工具固定成「中育Toolbox」，
+/// 官方 App 的 appName 是「随身答」，本工具固定成「中育ToolDock」，
 /// 服务端就能把 Toolbox 上传的图片和随身答区分开。
 class PictureRecordApi {
   PictureRecordApi._();

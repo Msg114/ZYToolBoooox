@@ -140,11 +140,11 @@ jobs:
           version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
           test -n "$version"
           ls -lh build/app/outputs/flutter-apk/app-release.apk
-          cp build/app/outputs/flutter-apk/app-release.apk "zhongyu-toolbox-android-v${version}-mod.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "zhongyu-tooldock-android-v${version}-mod.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: zhongyu-toolbox-android-v*-mod.apk
+          path: zhongyu-tooldock-android-v*-mod.apk
           retention-days: 7
           if-no-files-found: error
 
@@ -215,14 +215,14 @@ jobs:
           if (-not $iscc) { throw 'Inno Setup (ISCC.exe) 未找到' }
           & $iscc "/DMyAppVersion=$version" "installer\zytb.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler failed with exit code $LASTEXITCODE" }
-          Copy-Item "build/installer/zhongyu-toolbox-windows-v$version-setup.exe" "zhongyu-toolbox-windows-v$version-setup.exe"
-          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath "zhongyu-toolbox-windows-v$version.zip" -Force
+          Copy-Item "build/installer/zhongyu-tooldock-windows-v$version-setup.exe" "zhongyu-tooldock-windows-v$version-setup.exe"
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath "zhongyu-tooldock-windows-v$version.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
           path: |
-            zhongyu-toolbox-windows-v*-setup.exe
-            zhongyu-toolbox-windows-v*.zip
+            zhongyu-tooldock-windows-v*-setup.exe
+            zhongyu-tooldock-windows-v*.zip
           retention-days: 7
           if-no-files-found: error
 
@@ -247,11 +247,11 @@ jobs:
           version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
           test -n "$version"
           tag="v${version}-mod"
-          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育Toolbox v'+v+' 魔改版')")
+          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育ToolDock v'+v+' 魔改版')")
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "中育Toolbox ${version} 魔改版" --notes "$notes"
+            gh release edit "$tag" --title "中育ToolDock ${version} 魔改版" --notes "$notes"
           else
-            gh release create "$tag" --title "中育Toolbox ${version} 魔改版" --notes "$notes" --target "$GITHUB_SHA"
+            gh release create "$tag" --title "中育ToolDock ${version} 魔改版" --notes "$notes" --target "$GITHUB_SHA"
           fi
           ls -lh dist
           gh release upload "$tag" dist/* --clobber

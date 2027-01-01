@@ -80,7 +80,7 @@ class OobeWelcomeStep extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         Text(
-          '中育Toolbox是由 Loshop Studio 开发的第三方中育深学系统客户端，'
+          '中育ToolDock是由 Loshop Studio 开发的第三方中育深学系统客户端，'
           '优化了官方客户端中的部分问题，并提供了诸多便捷功能。',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
@@ -219,7 +219,7 @@ class OobeAgreementStep extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
-                      '我已阅读并同意《${doc?.title ?? '中育Toolbox 客户端安装协议'}》$version',
+                      '我已阅读并同意《${doc?.title ?? '中育ToolDock 客户端安装协议'}》$version',
                       style: theme.textTheme.bodySmall?.copyWith(
                         height: 1.5,
                         color: agreed

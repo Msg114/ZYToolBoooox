@@ -1,4 +1,4 @@
-# 中育 Toolbox Flutter 插件开发指南
+# 中育 ToolDock Flutter 插件开发指南
 
 > 本文描述的是**旧的 EVC 格式**：Dart 源码编译成字节码，由 `dart_eval` 解释执行。
 >
@@ -7,7 +7,7 @@
 
 [TOC]
 
-中育 Toolbox 插件是扩展名为 `.zytbplugin` 的 ZIP 包，运行时使用 `flutter_eval` / `dart_eval` 执行预先编译的 Dart 字节码，并把入口函数返回的 Flutter `Widget` 放入宿主的原生导航栈。
+中育 ToolDock 插件是扩展名为 `.zytbplugin` 的 ZIP 包，运行时使用 `flutter_eval` / `dart_eval` 执行预先编译的 Dart 字节码，并把入口函数返回的 Flutter `Widget` 放入宿主的原生导航栈。
 
 这套机制不是 WebView，也不是原生动态库。Windows、Android 和 iOS 发布包都采用 AOT，安装后不能把新的 Dart 源码编译进宿主；因此可安装插件必须先编译为 EVC，再由解释器执行。
 
@@ -250,7 +250,7 @@ EVC 解释执行发生在 Flutter UI isolate。当前 `dart_eval` 执行器没�
 复制 plugin/template 为一个新目录，例如 plugin/my_username。修改 pubspec.yaml：
 
     name: my_username
-    description: Get current username for ZhongYu Toolbox
+    description: Get current username for ZhongYu ToolDock
     version: 1.0.0
     publish_to: none
 

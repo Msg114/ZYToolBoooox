@@ -26,7 +26,7 @@ void main() {
 
     expect(find.byType(Md3eExpressiveBackdrop), findsOneWidget);
     expect(find.byType(Md3eLogoBadge), findsOneWidget);
-    // 标题用当前品牌名（开发版构建是 Toolbox Dev），页面上还会有一枚同名的标签。
+    // 标题用当前品牌名（开发版构建是 ToolDock Dev），页面上还会有一枚同名的标签。
     expect(find.text(AppConfig.brandName), findsWidgets);
   });
 

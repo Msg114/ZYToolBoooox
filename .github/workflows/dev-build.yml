@@ -1,6 +1,6 @@
 name: Dev build
 
-# 每次 push 到 dev 就编一个「Toolbox Dev」：Windows + Android 各一份，
+# 每次 push 到 dev 就编一个「ToolDock Dev」：Windows + Android 各一份，
 # 版本号 YY.MM.DD.hh.mm，直接分片传到 TBT API（不上 Gitea、不发 Release）。
 # 契约见 docs/v2-refactor-plan.md §6.2。
 
@@ -78,10 +78,10 @@ jobs:
           Set-Content lib/core/config/app_config.dart $c -NoNewline
 
           # 原生侧名称：窗口标题 + 托盘 + 资源信息
-          (Get-Content windows/runner/main.cpp -Raw).Replace('L"\u4E2D\u80B2Toolbox"', 'L"Toolbox Dev"') | Set-Content windows/runner/main.cpp -NoNewline
-          (Get-Content windows/runner/flutter_window.cpp -Raw).Replace('中育Toolbox', 'Toolbox Dev') | Set-Content windows/runner/flutter_window.cpp -NoNewline
-          (Get-Content windows/runner/tray_icon.cpp -Raw).Replace('中育Toolbox', 'Toolbox Dev') | Set-Content windows/runner/tray_icon.cpp -NoNewline
-          (Get-Content windows/runner/Runner.rc -Raw).Replace('"zhongyu_toolbox"', '"Toolbox Dev"') | Set-Content windows/runner/Runner.rc -NoNewline
+          (Get-Content windows/runner/main.cpp -Raw).Replace('L"\u4E2D\u80B2Toolbox"', 'L"ToolDock Dev"') | Set-Content windows/runner/main.cpp -NoNewline
+          (Get-Content windows/runner/flutter_window.cpp -Raw).Replace('中育ToolDock', 'ToolDock Dev') | Set-Content windows/runner/flutter_window.cpp -NoNewline
+          (Get-Content windows/runner/tray_icon.cpp -Raw).Replace('中育ToolDock', 'ToolDock Dev') | Set-Content windows/runner/tray_icon.cpp -NoNewline
+          (Get-Content windows/runner/Runner.rc -Raw).Replace('"zhongyu_toolbox"', '"ToolDock Dev"') | Set-Content windows/runner/Runner.rc -NoNewline
       - run: flutter pub get
       - run: flutter build windows --release --no-tree-shake-icons --dart-define=TB_CHANNEL=dev --dart-define=TB_SIGN_SECRET=${{ secrets.TB_CLIENT_SECRET }}
       - name: Package Windows dev build
@@ -107,10 +107,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'build/installer' | Out-Null
           # 由正式 iss 派生出 dev 版：换 AppId / 名称 / 输出名，其它保持一致
           $iss = Get-Content installer/zytb.iss -Raw
-          $iss = $iss.Replace('#define MyAppName "中育ToolBox"', '#define MyAppName "Toolbox Dev"')
+          $iss = $iss.Replace('#define MyAppName "中育ToolDock"', '#define MyAppName "ToolDock Dev"')
           $iss = $iss.Replace('AppId={{4E33075F-2B2A-4A0A-A973-DA832346F284}}', 'AppId={{8C1D7E52-9F3B-4A6E-B2C8-6D5E9A4F7B31}}')
           $iss = $iss.Replace('OutputBaseFilename=zhongyu-toolbox-windows-v{#MyAppVersion}-setup', 'OutputBaseFilename=Toolbox-Dev-win-{#MyAppVersion}-setup')
-          $iss = $iss.Replace('AppPublisher={#MyAppPublisher}', "AppPublisher={#MyAppPublisher}`r`nAppVerName=Toolbox Dev {#MyAppVersion}")
+          $iss = $iss.Replace('AppPublisher={#MyAppPublisher}', "AppPublisher={#MyAppPublisher}`r`nAppVerName=ToolDock Dev {#MyAppVersion}")
           Set-Content installer/zytb_dev.iss $iss -NoNewline
           $iscc = @(
             "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
@@ -193,7 +193,7 @@ jobs:
           sed -i "s/^version:.*/version: ${DEV_SEMVER}+${DEV_CODE}/" pubspec.yaml
           sed -i "s/static const String appVersion = '[^']*';/static const String appVersion = '${DEV_VERSION}';/" lib/core/config/app_config.dart
           sed -i 's/applicationId = "cn.com.loshop.zhongyu_toolbox"/applicationId = "cn.com.loshop.tbdev"/' android/app/build.gradle.kts
-          sed -i 's/android:label="中育Toolbox"/android:label="Toolbox Dev"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="中育ToolDock"/android:label="ToolDock Dev"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - name: Build APK (失败自动重试)
         shell: bash

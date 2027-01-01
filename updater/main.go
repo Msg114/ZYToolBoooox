@@ -1,4 +1,4 @@
-// 中育Toolbox Windows 更新器（纯 Go，不依赖 Inno Setup / PowerShell）
+// 中育ToolDock Windows 更新器（纯 Go，不依赖 Inno Setup / PowerShell）
 //
 // 由客户端在下载完增量包（zip）后启动：
 //
@@ -182,7 +182,7 @@ func runWindow() {
 	pSetProcessDpiCtx.Call(^uintptr(3))
 
 	className, _ := windows.UTF16PtrFromString("TbUpdaterWnd")
-	title, _ := windows.UTF16PtrFromString("中育Toolbox 正在更新中")
+	title, _ := windows.UTF16PtrFromString("中育ToolDock 正在更新中")
 	hInst, _, _ := pGetModuleHandleW.Call(0)
 
 	wc := wndClassExW{
@@ -367,7 +367,7 @@ func paint(hwnd windows.Handle) {
 			uintptr(unsafe.Pointer(&bmi)), 0, 0x00CC0020)
 	}
 
-	drawText(hdc, "中育Toolbox", 188, 20, 700, 0x001F1B1B)
+	drawText(hdc, "中育ToolDock", 188, 20, 700, 0x001F1B1B)
 	drawText(hdc, status, 226, 13, 400, 0x00725D5A)
 	drawText(hdc, hint, 266, 9, 400, 0x00999999)
 }

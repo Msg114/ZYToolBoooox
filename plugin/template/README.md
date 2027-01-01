@@ -1,4 +1,4 @@
-# 中育 Toolbox Flutter 插件模板
+# 中育 ToolDock Flutter 插件模板
 
 这是一个使用 `flutter_eval` / `dart_eval` 编译的 Flutter Widget 插件模板。插件不是 WebView 页面，也不是原生动态库；宿主在受控的 EVC 解释器中执行入口函数，并把返回的 Flutter `Widget` 放入原生导航栈。
 

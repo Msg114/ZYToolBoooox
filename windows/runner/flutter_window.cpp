@@ -127,7 +127,7 @@ void FlutterWindow::RequestExit() {
   // 退出路径上故意不调用 DestroyWindow，也不析构 FlutterViewController：
   // 在部分显卡驱动上销毁 ANGLE/D3D11 设备会进入死循环（实测
   // igd10um64xe.dll 里单线程 100% CPU 空转），进程对象回收不掉，
-  // 任务管理器里就会一直挂着“中育Toolbox”。
+  // 任务管理器里就会一直挂着“中育ToolDock”。
   std::thread([] {
     std::this_thread::sleep_for(std::chrono::milliseconds(2000));
     ::TerminateProcess(::GetCurrentProcess(), 0);
@@ -158,7 +158,7 @@ void FlutterWindow::ShowTrayMenu(HWND window) {
   }
   AppendMenuW(menu, MF_STRING, kTrayShowCommand, L"显示主窗口");
   AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(menu, MF_STRING, kTrayExitCommand, L"退出中育Toolbox");
+  AppendMenuW(menu, MF_STRING, kTrayExitCommand, L"退出中育ToolDock");
 
   POINT cursor{};
   GetCursorPos(&cursor);
@@ -202,7 +202,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (!tray_hint_shown_) {
       tray_hint_shown_ = true;
       tray_icon_.ShowBalloon(
-          L"中育Toolbox 仍在后台运行",
+          L"中育ToolDock 仍在后台运行",
           L"双击托盘图标可恢复窗口；右键托盘图标可退出程序。");
     }
     return 0;

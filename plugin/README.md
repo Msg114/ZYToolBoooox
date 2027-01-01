@@ -1,4 +1,4 @@
-# 中育 Toolbox 插件
+# 中育 ToolDock 插件
 
 当前宿主只支持 **Go 插件**：每个插件是一个独立的 Go 可执行文件，通过 stdio NDJSON
 与宿主通信，宿主把节点树物化为 Flutter Widget。

@@ -250,7 +250,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^version: *\([0-9.]*\)+.*/\1/p' pubspec.yaml)
           tag="v${version}"
-          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育Toolbox v'+v)")
+          notes=$(node -e "const c=require('./assets/changelog.json').changelog; const v='${version}'; const e=c.find(x=>x.version===v); process.stdout.write(e?e.text:'中育ToolDock v'+v)")
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$tag" --notes "$notes"
           else
@@ -432,7 +432,7 @@ jobs:
           auth="Authorization: token $GITEA_TOKEN"
           # 发布说明与 GitHub Release 保持一致
           if ! gh release view "$TAG" --json body -q .body > notes.md 2>/dev/null; then
-            echo "中育Toolbox ${TAG#v}" > notes.md
+            echo "中育ToolDock ${TAG#v}" > notes.md
           fi
           body=$(node -e 'const fs=require("fs");const notes=fs.readFileSync("notes.md","utf8");process.stdout.write(JSON.stringify({tag_name:process.env.TAG,name:process.env.TAG,body:notes,draft:false,prerelease:false}))')
           code=$(curl -sS -o create.json -w '%{http_code}' -X POST -H "$auth" -H 'Content-Type: application/json' -d "$body" "$api/releases")

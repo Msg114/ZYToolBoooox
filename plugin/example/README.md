@@ -26,6 +26,6 @@ chmod +x build.sh
 ./build.sh
 ```
 
-生成 `dist/zytb_username_example.zytbplugin`，在中育 Toolbox 的“设置 → 插件 → 导入”中安装即可。
+生成 `dist/zytb_username_example.zytbplugin`，在中育 ToolDock 的“设置 → 插件 → 导入”中安装即可。
 
 完整 API、上下文字段和所有 `posId` 请参阅 [插件开发规范](../../docs/plugin_development.md)。

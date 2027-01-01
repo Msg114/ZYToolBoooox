@@ -26,7 +26,7 @@ class OobeStore extends ChangeNotifier {
   /// 只在「希望老用户强制重走一遍引导」时才 +1；单纯改协议文本不动它。
   static const int flowVersion = 1;
 
-  /// 当前《中育Toolbox 客户端安装协议》版本。
+  /// 当前《中育ToolDock 客户端安装协议》版本。
   ///
   /// 必须与 `assets/legal/client_agreement.txt` 里 `版本:` 一行一致
   /// （由 tool/legal/build_agreement.py 从 installer/c.rtf 生成）。

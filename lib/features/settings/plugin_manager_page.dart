@@ -55,7 +55,7 @@ class _PluginManagerPageState extends State<PluginManagerPage>
   Future<void> _import() async {
     if (_importing) return;
     final result = await FilePicker.platform.pickFiles(
-      dialogTitle: '选择中育 Toolbox 插件',
+      dialogTitle: '选择中育 ToolDock 插件',
       type: FileType.custom,
       allowedExtensions: const ['zytbplugin', 'zip'],
       withData: true,

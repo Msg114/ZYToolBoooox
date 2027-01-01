@@ -11,7 +11,7 @@
         <package android:name="cn.com.loshop.zhongyu_toolbox.pluginhost"/>
     </queries>
     <application
-        android:label="中育Toolbox"
+        android:label="中育ToolDock"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">

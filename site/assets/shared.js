@@ -1,5 +1,5 @@
 // 站点公共数据与渲染片段：文案、CHANGELOG.md 解析、时间线 HTML。
-// 版式取自 FlClash 官网（GPL-3.0），此处改写为中育Toolbox 的内容与数据。
+// 版式取自 FlClash 官网（GPL-3.0），此处改写为中育ToolDock 的内容与数据。
 globalThis.ZytbSite = (() => {
   'use strict';
 
@@ -30,9 +30,9 @@ globalThis.ZytbSite = (() => {
 
   const STRINGS = {
     zh: {
-      pageTitle: '中育Toolbox – 云笔记、图库、测评、专栏、随身答，一个客户端',
+      pageTitle: '中育ToolDock – 云笔记、图库、测评、专栏、随身答，一个客户端',
       pageDescription:
-        '中育Toolbox 是把学校云笔记、图库、测评、错题本、在线专栏、优客畅学和随身答收在一起的跨平台客户端，支持 Windows、Android、iOS 与 macOS，以 GPL-3.0 开源、无广告。',
+        '中育ToolDock 是把学校云笔记、图库、测评、错题本、在线专栏、优客畅学和随身答收在一起的跨平台客户端，支持 Windows、Android、iOS 与 macOS，以 GPL-3.0 开源、无广告。',
       skip: '跳到下载',
       heroFor: '适用于',
       heroLede:

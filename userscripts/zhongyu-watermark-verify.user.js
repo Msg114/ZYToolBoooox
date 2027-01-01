@@ -402,7 +402,7 @@
     if (!record) {
       const brand = document.createElement('div');
       brand.className = 'brand';
-      brand.setAttribute('aria-label', '由中育 Toolbox 上传，悬停查看详情');
+      brand.setAttribute('aria-label', '由中育 ToolDock 上传，悬停查看详情');
       overlay.appendChild(brand);
       const detail = document.createElement('div');
       detail.className = 'detail';

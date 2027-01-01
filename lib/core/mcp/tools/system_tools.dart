@@ -25,7 +25,7 @@ void registerSystemTools(McpToolRegistry registry) {
       name: 'tb_app_status',
       title: 'App 与登录状态',
       description:
-          '查看中育Toolbox 当前登录账号、学校、服务器、版本、MCP 运行状态、'
+          '查看中育ToolDock 当前登录账号、学校、服务器、版本、MCP 运行状态、'
           '工具数量与已注册 WebView 数量。不会返回密码或 token。',
       category: '系统',
       readOnly: true,

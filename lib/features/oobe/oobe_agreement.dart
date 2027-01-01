@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-/// App 内的《中育Toolbox 客户端安装协议》。
+/// App 内的《中育ToolDock 客户端安装协议》。
 ///
 /// 正文来自安装包里的同一份 `installer/c.rtf`：由
 /// `tool/legal/build_agreement.py` 预生成到 `assets/legal/client_agreement.txt`，
@@ -129,7 +129,7 @@ class AgreementDocument {
     flushSection();
 
     return AgreementDocument(
-      title: title.isEmpty ? '中育Toolbox 客户端安装协议' : title.first,
+      title: title.isEmpty ? '中育ToolDock 客户端安装协议' : title.first,
       meta: meta,
       sections: sections,
     );

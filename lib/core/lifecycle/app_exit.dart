@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 /// 退出前的收尾登记处。
 ///
-/// 托盘菜单里的「退出中育Toolbox」（以及系统关机）不会走窗口销毁那套优雅析构：
+/// 托盘菜单里的「退出中育ToolDock」（以及系统关机）不会走窗口销毁那套优雅析构：
 /// 原生侧先发一条 `exitRequested` 给 Dart，给各页面/服务一次把在写内容落盘的
 /// 机会；收尾结束或超时后由原生侧硬退出进程。原因见
 /// `windows/runner/flutter_window.cpp` 里的 RequestExit。

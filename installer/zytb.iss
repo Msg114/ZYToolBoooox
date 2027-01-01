@@ -2,7 +2,7 @@
   #define MyAppVersion "0.0.0"
 #endif
 
-#define MyAppName "中育ToolBox"
+#define MyAppName "中育ToolDock"
 #define MyAppPublisher "Loshop Studio"
 #define MyAppURL "https://www.loshop.com.cn"
 #define MyAppExeName "zhongyu_toolbox.exe"
@@ -22,7 +22,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 OutputDir=..\build\installer
-OutputBaseFilename=zhongyu-toolbox-windows-v{#MyAppVersion}-setup
+OutputBaseFilename=zhongyu-tooldock-windows-v{#MyAppVersion}-setup
 SetupIconFile=..\windows\runner\resources\app_icon.ico
 SolidCompression=yes
 WizardStyle=modern

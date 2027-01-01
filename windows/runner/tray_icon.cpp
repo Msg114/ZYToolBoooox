@@ -34,7 +34,7 @@ bool TrayIcon::Add(HWND window, UINT callback_message) {
   if (data_.hIcon == nullptr) {
     data_.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
   }
-  lstrcpynW(data_.szTip, L"中育Toolbox · MCP", kTooltipBuffer);
+  lstrcpynW(data_.szTip, L"中育ToolDock · MCP", kTooltipBuffer);
 
   added_ = Shell_NotifyIconW(NIM_ADD, &data_) != FALSE;
   if (added_) {

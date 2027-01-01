@@ -69,7 +69,7 @@ class McpService extends ChangeNotifier {
       serverTitle: '${AppConfig.appName} MCP',
       serverVersion: AppConfig.appVersion,
       instructions:
-          '这是中育Toolbox 的本地 MCP 服务。工具前缀 tb_，覆盖账号、云笔记、图库、'
+          '这是中育ToolDock 的本地 MCP 服务。工具前缀 tb_，覆盖账号、云笔记、图库、'
           '测评、错题本、专栏、优客畅学、随身答、消息、应用、插件与网页。\n'
           '读取 App 内 WebView 加载的页面：先 tb_webview_list 拿 id，'
           '再 tb_webview_read（format=text 取可见文本，format=html 取原始 HTML），'

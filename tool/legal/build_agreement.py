@@ -8,7 +8,7 @@
 
 生成格式（供 lib/features/oobe/oobe_agreement.dart 解析）：
 
-    中育Toolbox 客户端安装协议
+    中育ToolDock 客户端安装协议
     版本: 2.0
     生效日期: 2026 年 12 月 6 日
     ...

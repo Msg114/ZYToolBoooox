@@ -1,21 +1,26 @@
-# 中育Toolbox · 魔改版（ZYToolDock）
+# 中育ToolDock · 魔改版（ZYToolDock）
 
-基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.6**。
+基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.7**。
 
 仓库：<https://github.com/Msg114/ZYToolDock>
 
 ## 下载与更新
 
 - 安装包发布在 GitHub Releases：<https://github.com/Msg114/ZYToolDock/releases>
-- 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.6-mod`），包含：
-  - `zhongyu-toolbox-android-v1.6.6-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
-  - `zhongyu-toolbox-windows-v1.6.6-setup.exe`
-  - `zhongyu-toolbox-windows-v1.6.6.zip`（用于应用内 Windows 更新）
+- 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.7-mod`），包含：
+  - `zhongyu-tooldock-android-v1.6.7-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
+  - `zhongyu-tooldock-windows-v1.6.7-setup.exe`
+  - `zhongyu-tooldock-windows-v1.6.7.zip`（用于应用内 Windows 更新）
 - 应用内「检查更新」会读取本仓库的 `update/stable/<platform>.json`，再从 GitHub Releases 下载对应安装包；不再访问 Loshop 的版本检查接口。
 - 代码推送到 `main` 后会自动触发 GitHub Actions 的 `Build mod packages`，编译 Android APK + Windows 安装包并发布到对应版本的 Release。
 
 ## 更新记录
 
+### 1.6.7
+
+- 项目更名为 **中育ToolDock**，同步更新应用内标题、安装包、托盘菜单、MCP 页面、系统通知与安装协议
+- 发布包命名改为 `zhongyu-tooldock-*`
+- 包名、应用 ID、可执行文件名（`zhongyu_toolbox.exe`）与插件扩展名保持不变，兼容旧版覆盖安装、自动更新和现有插件
 ### 1.6.6
 
 - 插件宿主新增个人信息接口：读取/更新资料、选图上传头像（`ctx.Profile()`）

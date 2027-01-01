@@ -309,7 +309,7 @@ class AboutContent extends StatelessWidget {
                   Md3eTile(
                     icon: Icons.description_outlined,
                     title: '用户协议',
-                    subtitle: '《中育Toolbox 客户端安装协议》· 与安装包一致',
+                    subtitle: '《中育ToolDock 客户端安装协议》· 与安装包一致',
                     showChevron: true,
                     onTap: onShowAgreement,
                   ),
@@ -390,7 +390,7 @@ class AboutHero extends StatelessWidget {
               foreground: scheme.onSurfaceVariant,
             ),
             Md3eTag(
-              '中育Toolbox',
+              '中育ToolDock',
               icon: Icons.school_outlined,
               color: scheme.surfaceContainerHighest,
               foreground: scheme.onSurfaceVariant,
