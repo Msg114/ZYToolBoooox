@@ -1,7 +1,6 @@
 /// 插件功能总开关。
 ///
-/// 移动端插件方案暂缓；先把全平台插件入口隐藏，避免拉起插件进程、
-/// 注入宿主界面或展示插件账号。
+/// 魔改版重新启用插件系统（含主页用户卡插件入口、设置页插件管理）。
 abstract final class PluginFeature {
-  static const bool enabled = false;
+  static const bool enabled = true;
 }

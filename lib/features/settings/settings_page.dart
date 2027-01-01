@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/network/proxy_settings.dart';
+import '../../core/plugins/plugin_feature.dart';
 import '../../core/storage/image_cache_manager.dart';
 import '../../core/storage/local_store.dart';
 import '../../core/storage/session_manager.dart';
@@ -381,6 +382,19 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ],
               ),
+              if (PluginFeature.enabled)
+                Md3eSection(
+                  title: '插件',
+                  children: [
+                    Md3eTile(
+                      icon: Icons.extension_outlined,
+                      title: '插件管理',
+                      subtitle: '安装、启用、卸载插件与管理插件源',
+                      showChevron: true,
+                      onTap: () => context.push('/plugins'),
+                    ),
+                  ],
+                ),
               Md3eSection(
                 title: '关于',
                 children: [
@@ -410,8 +424,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     title: '重新查看新手引导',
                     subtitle: '重看首次启动的 6 步引导（不会清掉已有设置）',
                     showChevron: true,
-                    onTap: () =>
-                        context.push('${OobePage.route}?replay=1'),
+                    onTap: () => context.push('${OobePage.route}?replay=1'),
                   ),
                   FutureBuilder<String>(
                     future: LocalStore.instance.dataDirectoryPath(),

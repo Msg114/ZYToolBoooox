@@ -117,32 +117,39 @@ class _HomePageState extends State<HomePage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
               children: [
-                Card(
-                  child: ListTile(
-                    leading: UserAvatar(
-                      name: _session.displayName,
-                      photo: _session.session.photo,
-                      apiBaseUrl: _session.session.apiBaseUrl,
-                    ),
-                    title: Text(_session.displayName),
-                    subtitle: Text(
-                      [
-                        if (_session.schoolLabel.isNotEmpty)
-                          _session.schoolLabel,
-                        if (_session.session.userName.isNotEmpty)
-                          _session.session.userName,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: IconButton(
-                      tooltip: '切换用户',
-                      icon: const Icon(Icons.swap_horiz),
-                      onPressed: () => context.push('/login'),
-                    ),
-                    // 插件入口已隐藏，个人信息卡片不再响应点击：
-                    // 之前没装插件时会弹「请先安装个人信息插件」的提示框，干扰使用。
-                  ),
+                ListenableBuilder(
+                  listenable: PluginManager.instance,
+                  builder: (context, _) {
+                    final userCardActions = PluginManager.instance.actionsFor(
+                      PluginPositions.homepageUserCard,
+                    );
+                    return Card(
+                      child: ListTile(
+                        leading: UserAvatar(
+                          name: _session.displayName,
+                          photo: _session.session.photo,
+                          apiBaseUrl: _session.session.apiBaseUrl,
+                        ),
+                        title: Text(_session.displayName),
+                        subtitle: Text(
+                          [
+                            if (_session.schoolLabel.isNotEmpty)
+                              _session.schoolLabel,
+                            if (_session.session.userName.isNotEmpty)
+                              _session.session.userName,
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => _openUserHome(context, userCardActions),
+                        trailing: IconButton(
+                          tooltip: '切换用户',
+                          icon: const Icon(Icons.swap_horiz),
+                          onPressed: () => context.push('/login'),
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 _buildExamCard(),
@@ -257,6 +264,22 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
+  }
+
+  Future<void> _openUserHome(
+    BuildContext context,
+    List<RegisteredPluginAction> actions,
+  ) async {
+    if (actions.isEmpty) {
+      if (!context.mounted) return;
+      showToast(context, '请先安装个人信息插件');
+      await context.push('/plugins');
+      return;
+    }
+    await openPluginAction(context, actions.first, const {
+      'route': '/home',
+      'posId': PluginPositions.homepageUserCard,
+    });
   }
 
   Future<void> _toggleMcp(bool value) async {
