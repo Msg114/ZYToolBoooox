@@ -1,6 +1,6 @@
 /// The built-in index supplied by this fork's own repository.
 const String officialPluginIndexUrl =
-    'https://raw.githubusercontent.com/Msg114/ZYToolBoooox/main/plugins/index.txt';
+    'https://raw.githubusercontent.com/Msg114/ZYToolDock/main/plugins/index.txt';
 
 /// 上游旧索引源；老版本配置里如果还保存着它，启动时自动迁移到当前官方源。
 const String legacyOfficialPluginIndexUrl =

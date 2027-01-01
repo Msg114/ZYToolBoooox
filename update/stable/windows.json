@@ -11,12 +11,12 @@
   },
   "assets": {
     "installer": {
-      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6-setup.exe",
+      "url": "https://github.com/Msg114/ZYToolDock/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6-setup.exe",
       "size": 0,
       "sha256": ""
     },
     "portable": {
-      "url": "https://github.com/Msg114/ZYToolBoooox/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6.zip",
+      "url": "https://github.com/Msg114/ZYToolDock/releases/download/v1.6.6-mod/zhongyu-toolbox-windows-v1.6.6.zip",
       "size": 0,
       "sha256": ""
     }

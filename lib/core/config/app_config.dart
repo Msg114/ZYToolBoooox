@@ -28,11 +28,11 @@ class AppConfig {
 
   /// 更新下载页（iOS / macOS 无法自助更新时跳转；魔改版指向本仓库 Releases）
   static const String downloadPage =
-      'https://github.com/Msg114/ZYToolBoooox/releases';
+      'https://github.com/Msg114/ZYToolDock/releases';
 
   /// 魔改仓库的更新配置目录：`<base>/<channel>/<platform>.json`
   static const String updateBaseUrl =
-      'https://raw.githubusercontent.com/Msg114/ZYToolBoooox/main/update';
+      'https://raw.githubusercontent.com/Msg114/ZYToolDock/main/update';
 
   /// 学校发现网关
   static const String discoveryBase =
@@ -57,7 +57,7 @@ class AppConfig {
       'https://ezy-sxz.oss-cn-hangzhou.aliyuncs.com/';
 
   static const String supportQqGroup = '1067807011';
-  static const String projectUrl = 'https://github.com/Msg114/ZYToolBoooox';
+  static const String projectUrl = 'https://github.com/Msg114/ZYToolDock';
 
   /// 预设学校（其它学校通过 discover 解析）
   ///

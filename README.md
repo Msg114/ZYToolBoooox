@@ -1,12 +1,12 @@
-# 中育Toolbox · 魔改版（ZYToolBoooox）
+# 中育Toolbox · 魔改版（ZYToolDock）
 
 基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.6**。
 
-仓库：<https://github.com/Msg114/ZYToolBoooox>
+仓库：<https://github.com/Msg114/ZYToolDock>
 
 ## 下载与更新
 
-- 安装包发布在 GitHub Releases：<https://github.com/Msg114/ZYToolBoooox/releases>
+- 安装包发布在 GitHub Releases：<https://github.com/Msg114/ZYToolDock/releases>
 - 发布标签格式：`v<版本号>-mod`（当前为 `v1.6.6-mod`），包含：
   - `zhongyu-toolbox-android-v1.6.6-mod.apk`（与 1.6.3 魔改版同签名，可直接覆盖安装）
   - `zhongyu-toolbox-windows-v1.6.6-setup.exe`
@@ -103,7 +103,7 @@
 
 ### 插件系统
 
-- 默认插件索引源：<https://raw.githubusercontent.com/Msg114/ZYToolBoooox/main/plugins/index.txt>
+- 默认插件索引源：<https://raw.githubusercontent.com/Msg114/ZYToolDock/main/plugins/index.txt>
 - 官方插件已重写为 Go 1.1.0 并放在本仓库 `plugins/`：
   - `com.zhongyu.toolbox.profile`（个人信息）：读取/修改姓名、更换头像（宿主侧完成签名与 OSS 上传）
   - `com.zhongyu.toolbox.example.username`（获取用户名示例）：调用 `User/GetInfoAsync`
