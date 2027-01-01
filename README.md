@@ -1,4 +1,4 @@
-# 中育ToolDock · 魔改版（ZYToolDock）
+# 中育ToolDock（ZYToolDock）
 
 基于上游 `ZhongYuToolBox_Next` v1.6.1 移植并持续维护的跨平台客户端，Flutter 编写，支持 **Windows / Android**（源码保留 iOS / macOS 目标）。当前版本：**1.6.7**。
 
