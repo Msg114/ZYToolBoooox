@@ -4,6 +4,18 @@ name: Build mod packages
 # 全部成功后挂到 GitHub Release（tag: v<版本号>-mod）。
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build-mod.yml'
+      - 'lib/**'
+      - 'assets/**'
+      - 'android/**'
+      - 'windows/**'
+      - 'installer/**'
+      - 'plugins/**'
+      - 'pubspec.yaml'
 
 permissions:
   contents: write
@@ -204,10 +216,13 @@ jobs:
           & $iscc "/DMyAppVersion=$version" "installer\zytb.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compiler failed with exit code $LASTEXITCODE" }
           Copy-Item "build/installer/zhongyu-toolbox-windows-v$version-setup.exe" "zhongyu-toolbox-windows-v$version-setup.exe"
+          Compress-Archive -Path 'build/windows/x64/runner/Release/*' -DestinationPath "zhongyu-toolbox-windows-v$version.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows-release
-          path: zhongyu-toolbox-windows-v*-setup.exe
+          path: |
+            zhongyu-toolbox-windows-v*-setup.exe
+            zhongyu-toolbox-windows-v*.zip
           retention-days: 7
           if-no-files-found: error
 

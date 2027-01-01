@@ -380,24 +380,103 @@ class TbApi {
     );
   }
 
-  /// 检查更新
+  /// 检查更新（魔改版：读取本仓库 `update/<channel>/<platform>.json`）。
   static Future<TbUpdateResult> checkUpdate({
     String? platform,
     String? channel,
     required String current,
     int build = 0,
   }) async {
-    // 1.6.3 修改版：禁用应用内更新检查，始终返回无更新。
+    final targetPlatform = platform ?? TbApi.platform;
+    final targetChannel = channel ?? AppConfig.channel;
+    final url =
+        '${AppConfig.updateBaseUrl}/$targetChannel/$targetPlatform.json';
+    final Response<dynamic> response;
+    try {
+      response = await _updateDio.get<dynamic>(
+        url,
+        queryParameters: {'t': DateTime.now().millisecondsSinceEpoch},
+        options: Options(
+          responseType: ResponseType.json,
+          validateStatus: (_) => true,
+          headers: {'Cache-Control': 'no-cache'},
+        ),
+      );
+    } on DioException catch (error) {
+      final reason = error.message?.trim();
+      throw TbApiException(
+        'network_error',
+        reason == null || reason.isEmpty ? '网络连接失败' : '网络连接失败：$reason',
+      );
+    }
+    final rawData = response.data;
+    Map<String, dynamic>? data;
+    if (rawData is Map) {
+      data = Map<String, dynamic>.from(rawData);
+    } else if (rawData is String) {
+      try {
+        final decoded = jsonDecode(rawData);
+        if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        data = null;
+      }
+    }
+    if (response.statusCode != 200 || data == null) {
+      throw TbApiException(
+        'update_check_failed',
+        '检查更新失败（HTTP ${response.statusCode ?? '未知'}）',
+      );
+    }
+    final parsed = TbUpdateResult.fromJson(data);
+    final latestVersion = parsed.latest.version.trim();
+    final hasUpdate =
+        latestVersion.isNotEmpty &&
+        _compareVersions(latestVersion, current) > 0;
     return TbUpdateResult(
-      channel: channel ?? AppConfig.channel,
-      platform: platform ?? TbApi.platform,
+      channel: targetChannel,
+      platform: targetPlatform,
       latest: TbUpdateLatest(
-        version: current,
-        build: build,
-        hasUpdate: false,
-        force: false,
+        version: latestVersion.isEmpty ? current : latestVersion,
+        build: parsed.latest.build > 0 ? parsed.latest.build : build,
+        publishedAt: parsed.latest.publishedAt,
+        changelog: parsed.latest.changelog,
+        hasUpdate: hasUpdate,
+        force: hasUpdate && parsed.latest.force,
       ),
+      assets: parsed.assets,
     );
+  }
+
+  static final Dio _updateDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 20),
+      sendTimeout: const Duration(seconds: 20),
+    ),
+  );
+
+  static int _compareVersions(String left, String right) {
+    List<int> parse(String value) {
+      final core = value.trim().split('+').first.split('-').first;
+      final parts = core
+          .split('.')
+          .map((part) => int.tryParse(part.trim()) ?? 0)
+          .toList();
+      while (parts.length < 3) {
+        parts.add(0);
+      }
+      return parts;
+    }
+
+    final a = parse(left);
+    final b = parse(right);
+    for (var i = 0; i < 3; i++) {
+      final diff = a[i].compareTo(b[i]);
+      if (diff != 0) return diff;
+    }
+    return 0;
   }
 
   /// 问题反馈（附件先传中育 OSS，这里只传 URL）

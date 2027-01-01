@@ -3,7 +3,7 @@ class AppConfig {
   AppConfig._();
 
   static const String appName = '中育Toolbox';
-  static const String appVersion = '1.6.4';
+  static const String appVersion = '1.6.5';
 
   /// 本地调试用的版本号覆盖（`--dart-define=TB_VERSION=1.4.0`）。
   /// dev 分支上的 appVersion 是占位 9.9.9，比服务端真实版本还"新"，
@@ -26,8 +26,13 @@ class AppConfig {
   /// 界面上显示的名称：dev 构建叫 Toolbox Dev
   static String get brandName => isDev ? 'Toolbox Dev' : appName;
 
-  /// 官网下载页（iOS / macOS 无法自助更新时跳转）
-  static const String downloadPage = 'https://zytb.loshop.com.cn';
+  /// 更新下载页（iOS / macOS 无法自助更新时跳转；魔改版指向本仓库 Releases）
+  static const String downloadPage =
+      'https://github.com/Msg114/ZYToolBoooox/releases';
+
+  /// 魔改仓库的更新配置目录：`<base>/<channel>/<platform>.json`
+  static const String updateBaseUrl =
+      'https://raw.githubusercontent.com/Msg114/ZYToolBoooox/main/update';
 
   /// 学校发现网关
   static const String discoveryBase =
@@ -52,7 +57,7 @@ class AppConfig {
       'https://ezy-sxz.oss-cn-hangzhou.aliyuncs.com/';
 
   static const String supportQqGroup = '1067807011';
-  static const String projectUrl = 'https://github.com/Loshop-Studio';
+  static const String projectUrl = 'https://github.com/Msg114/ZYToolBoooox';
 
   /// 预设学校（其它学校通过 discover 解析）
   ///
