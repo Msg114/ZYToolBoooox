@@ -540,7 +540,7 @@ jobs:
           releases-root: https://git.loshop.com.cn/LoshopStudio/ToolboxRelease
 
   # 安装包同步传到中育 OSS：应用内更新直连 OSS，不受 Gitea 跨境速度影响。
-  # 需要仓库 Secret：ZY_USER / ZY_PASS（学校默认 sxz，可用仓库变量 ZY_SCHOOL 覆盖）。
+  # 需要仓库 Secret：ZY_USER / ZY_PASS（学校默认 bjbsz，可用仓库变量 ZY_SCHOOL 覆盖）。
   # 失败只告警，链接自动回落 Gitea，不阻塞发版。
   zy-oss:
     runs-on: ubuntu-latest
@@ -552,7 +552,7 @@ jobs:
     env:
       ZY_USER: ${{ secrets.ZY_USER }}
       ZY_PASS: ${{ secrets.ZY_PASS }}
-      ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'sxz' }}
+      ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'bjbsz' }}
       ZY_API_PROXY: https://hagateway.loshop.com.cn
     steps:
       - uses: actions/checkout@v4

@@ -260,7 +260,7 @@ jobs:
         env:
           ZY_USER: ${{ secrets.ZY_USER }}
           ZY_PASS: ${{ secrets.ZY_PASS }}
-          ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'sxz' }}
+          ZY_SCHOOL: ${{ vars.ZY_SCHOOL || 'bjbsz' }}
           ZY_API_PROXY: https://hagateway.loshop.com.cn
         run: |
           set -euo pipefail

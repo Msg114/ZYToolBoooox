@@ -168,7 +168,7 @@ update/        应用内更新配置（update/stable/<platform>.json）
 | `ANDROID_KEY_PASSWORD` | key 密码 |
 | `TB_CLIENT_SECRET` | 可选，TBT API `secret_client`（64 位十六进制）；不配置只影响登录上报、使用时长、问题反馈 |
 | `ZY_USER` / `ZY_PASS` | 可选，中育账号；配置后构建流程会把安装包传到中育 OSS，更新配置自动改成 OSS 直链并保留 GitHub 备用链接 |
-| `ZY_SCHOOL`（变量） | 可选，上传 OSS 使用的学校代码，默认 `sxz` |
+| `ZY_SCHOOL`（变量） | 可选，上传 OSS 使用的学校代码，默认 `bjbsz` |
 
 ## 环境与本地构建
 
