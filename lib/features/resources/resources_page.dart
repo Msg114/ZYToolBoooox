@@ -233,6 +233,8 @@ class _Crumb {
 }
 
 /// 笔记浏览（移动端单列表 + 桌面端左右分栏）
+enum _NoteSortMode { timeDesc, timeAsc, nameAsc, nameDesc }
+
 class NoteBrowser extends StatefulWidget {
   const NoteBrowser({super.key});
 
@@ -249,10 +251,116 @@ class _NoteBrowserState extends State<NoteBrowser> {
   /// true = 平铺全部笔记（Notes/GetAll），false = 按文件夹浏览
   bool _allMode = false;
 
+  /// 云笔记排序方式（按时间 / 按名称）
+  _NoteSortMode _sortMode = _NoteSortMode.timeDesc;
+
   String? _selectedId;
   String _selectedName = '';
 
   String get _currentFolderId => _crumbs.last.id;
+
+  DateTime _noteTime(NoteItem note) {
+    for (final key in const [
+      'createTime',
+      'createTimeStamp',
+      'updateTime',
+      'updateTimeStamp',
+    ]) {
+      final value = note.raw[key];
+      if (value == null) continue;
+      if (value is num) {
+        final raw = value.toInt();
+        if (raw <= 0) continue;
+        return DateTime.fromMillisecondsSinceEpoch(
+          raw > 100000000000 ? raw : raw * 1000,
+        );
+      }
+      final text = value.toString().trim();
+      if (text.isEmpty) continue;
+      final parsed = parseTime(text);
+      if (parsed != null) return parsed;
+      final numeric = int.tryParse(text);
+      if (numeric != null && numeric > 0) {
+        return DateTime.fromMillisecondsSinceEpoch(
+          numeric > 100000000000 ? numeric : numeric * 1000,
+        );
+      }
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
+  List<NoteItem> get _sortedNotes {
+    final list = List<NoteItem>.of(_notes);
+    list.sort((a, b) {
+      // 按文件夹浏览时文件夹保持在前，组内再按所选规则排序
+      if (!_allMode && a.isFolder != b.isFolder) {
+        return a.isFolder ? -1 : 1;
+      }
+      final result = switch (_sortMode) {
+        _NoteSortMode.timeDesc => _noteTime(b).compareTo(_noteTime(a)),
+        _NoteSortMode.timeAsc => _noteTime(a).compareTo(_noteTime(b)),
+        _NoteSortMode.nameAsc => _compareName(a, b),
+        _NoteSortMode.nameDesc => _compareName(b, a),
+      };
+      if (result != 0) return result;
+      return a.fileName.compareTo(b.fileName);
+    });
+    return list;
+  }
+
+  int _compareName(NoteItem a, NoteItem b) {
+    final left = a.fileName.toLowerCase();
+    final right = b.fileName.toLowerCase();
+    return left.compareTo(right);
+  }
+
+  bool get _sortByName =>
+      _sortMode == _NoteSortMode.nameAsc || _sortMode == _NoteSortMode.nameDesc;
+
+  Widget _buildSortButton() {
+    return PopupMenuButton<_NoteSortMode>(
+      tooltip: '排序方式',
+      initialValue: _sortMode,
+      onSelected: (value) => setState(() => _sortMode = value),
+      itemBuilder: (ctx) => [
+        CheckedPopupMenuItem<_NoteSortMode>(
+          value: _NoteSortMode.timeDesc,
+          checked: _sortMode == _NoteSortMode.timeDesc,
+          child: const Text('按时间（最新在前）'),
+        ),
+        CheckedPopupMenuItem<_NoteSortMode>(
+          value: _NoteSortMode.timeAsc,
+          checked: _sortMode == _NoteSortMode.timeAsc,
+          child: const Text('按时间（最早在前）'),
+        ),
+        CheckedPopupMenuItem<_NoteSortMode>(
+          value: _NoteSortMode.nameAsc,
+          checked: _sortMode == _NoteSortMode.nameAsc,
+          child: const Text('按名称（A → Z）'),
+        ),
+        CheckedPopupMenuItem<_NoteSortMode>(
+          value: _NoteSortMode.nameDesc,
+          checked: _sortMode == _NoteSortMode.nameDesc,
+          child: const Text('按名称（Z → A）'),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.swap_vert, size: 16),
+            const SizedBox(width: 4),
+            Text(
+              _sortByName ? '按名称' : '按时间',
+              style: const TextStyle(fontSize: 12),
+            ),
+            const Icon(Icons.arrow_drop_down, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -605,6 +713,7 @@ class _NoteBrowserState extends State<NoteBrowser> {
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
+              _buildSortButton(),
               TextButton.icon(
                 onPressed: _toggleAllMode,
                 icon: const Icon(Icons.folder_outlined, size: 16),
@@ -657,6 +766,7 @@ class _NoteBrowserState extends State<NoteBrowser> {
               },
             ),
           ),
+          _buildSortButton(),
           const VerticalDivider(width: 1, indent: 8, endIndent: 8),
           TextButton.icon(
             onPressed: _toggleAllMode,
@@ -679,15 +789,16 @@ class _NoteBrowserState extends State<NoteBrowser> {
         text: _allMode ? '还没有笔记' : '这里还没有内容',
       );
     }
+    final notes = _sortedNotes;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 88),
-        itemCount: _notes.length,
+        itemCount: notes.length,
         separatorBuilder: (_, __) => const Divider(height: 1, indent: 56),
         itemBuilder: (context, index) {
-          final note = _notes[index];
+          final note = notes[index];
           return _NoteRow(
             note: note,
             selected: desktop && note.fileId == _selectedId,
