@@ -112,7 +112,7 @@ class _ExamDetailPageState extends State<ExamDetailPage>
   bool _sheetRequested = false;
 
   /// 只有未交卷时才显示答题卡
-  bool _sheetAvailable = true;
+  final bool _sheetAvailable = true;
   ExamReview? _review;
 
   bool _recognizing = false;
@@ -377,16 +377,83 @@ class _ExamDetailPageState extends State<ExamDetailPage>
     }
   }
 
+  /// 该题有没有可能是客观题（接口未给题型时保留尝试）。
+  bool _couldBeObjective(ExamQuestion question) {
+    final type = question.itemType;
+    return type == 0 || ExamQuestionType.isChoice(type);
+  }
+
+  static int _parseIdValue(Object? value) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? 0;
+    return 0;
+  }
+
+  /// 试卷编号字段在不同接口 / 版本里可能叫 testPagerId / testPaperId / paperId，
+  /// 且值可能是字符串；不能只取 num。取不到就会导致 docx 答案兜底整条失效。
+  int _testPaperIdOf(Map<String, dynamic> task) {
+    for (final key in const [
+      'testPagerId',
+      'testPaperId',
+      'testPaperID',
+      'testPagerID',
+      'paperId',
+    ]) {
+      final id = _parseIdValue(task[key]);
+      if (id > 0) return id;
+    }
+    for (final entry in task.entries) {
+      final key = entry.key.toLowerCase();
+      if ((key.contains('paper') || key.contains('pager')) &&
+          key.contains('id')) {
+        final id = _parseIdValue(entry.value);
+        if (id > 0) return id;
+      }
+    }
+    return 0;
+  }
+
+  /// 导出整份试卷 docx 并解析出「题号 → 【答案】」，作为未批改时的答案源。
+  Future<Map<int, String>> _loadDocAnswers() async {
+    final testPaperId = _testPaperIdOf(_task);
+    if (testPaperId <= 0) return const <int, String>{};
+    try {
+      final bytes = await ExamApi.exportWord(
+        testPaperId: testPaperId,
+        showAnswer: true,
+      );
+      return ExamPaperAnswers.parseDocx(bytes);
+    } catch (_) {
+      return const <int, String>{};
+    }
+  }
+
+  /// 教师账号可用的学生答卷标准答案；学生账号通常为空。
+  Future<Map<int, List<({String uuid, List<String> answers})>>>
+  _loadPaperAnswers() async {
+    try {
+      final paper = await ExamApi.getStudentPaperDetail(
+        examId: _examId,
+        studentId: int.tryParse(_studentId) ?? 0,
+      );
+      return ExamApi.paperAnswers(paper);
+    } catch (_) {
+      return const <int, List<({String uuid, List<String> answers})>>{};
+    }
+  }
+
   /// 客观题（单选 / 多选 / 判断）自动作答或自动订正。
   ///
   /// 已批改：标准答案取 `GetQuestionViewAsync` 的 `examComments`；
   /// 未批改：从 `ExportWordAsync?showAnswer=true` 导出的 docx 里解析 `【答案】`。
   Future<void> _autoAnswerObjective() async {
     if (_examId <= 0 || _questions.isEmpty) return;
-    // 订正模式只处理需要订正的题；作答模式全试一遍（非客观题会被跳过）
+    // 订正模式只处理需要订正的题；只尝试客观题，避免对着解答题逐题空拉视图
+    // 触发接口限流。
     final targets = <ExamQuestion>[
       for (final question in _questions)
-        if (!_revising || question.needRevise || question.revisingResult == 0)
+        if (_couldBeObjective(question) &&
+            (!_revising || question.needRevise || question.revisingResult == 0))
           question,
     ];
     if (targets.isEmpty) {
@@ -427,27 +494,8 @@ class _ExamDetailPageState extends State<ExamDetailPage>
           const <int, List<({String uuid, List<String> answers})>>{};
       var docAnswers = const <int, String>{};
       if (!_revising) {
-        try {
-          final paper = await ExamApi.getStudentPaperDetail(
-            examId: _examId,
-            studentId: int.tryParse(_studentId) ?? 0,
-          );
-          paperAnswers = ExamApi.paperAnswers(paper);
-        } catch (_) {
-          // 学生账号一般拿不到，继续走 docx
-        }
-        try {
-          final testPaperId = (_task['testPagerId'] as num?)?.toInt() ?? 0;
-          if (testPaperId > 0) {
-            final bytes = await ExamApi.exportWord(
-              testPaperId: testPaperId,
-              showAnswer: true,
-            );
-            docAnswers = ExamPaperAnswers.parseDocx(bytes);
-          }
-        } catch (_) {
-          // 导出失败就只用题目视图里的答案
-        }
+        paperAnswers = await _loadPaperAnswers();
+        docAnswers = await _loadDocAnswers();
       }
       for (var start = 0; start < targets.length; start += 2) {
         if (!mounted) return;
@@ -491,7 +539,8 @@ class _ExamDetailPageState extends State<ExamDetailPage>
   /// 单题自动作答/订正；返回是否真的提交了。
   ///
   /// 答案优先级：批改里的 `examComments` → 学生答卷接口的 `standardAnswers`
-  /// → 导出 docx 里的 `【答案】`。
+  /// → 导出 docx 里的 `【答案】`。题目视图为空时若学生答卷已有标准答案，
+  /// 直接用它提交，不再因为视图接口一时失败就整题放弃。
   Future<bool> _autoAnswerOne(
     ExamQuestion question,
     String? docAnswer,
@@ -499,18 +548,24 @@ class _ExamDetailPageState extends State<ExamDetailPage>
   ) async {
     try {
       final views = await ExamMistakeApi.officialView(_examId, question.id);
-      if (views.isEmpty) {
-        _autoError ??= '题目视图为空';
-        return false;
-      }
-      var answers = ExamApi.objectiveAnswers(views.first);
+      var answers = views.isEmpty
+          ? const <({String uuid, List<String> answers})>[]
+          : ExamApi.objectiveAnswers(views.first);
       if (answers.isEmpty && paperAnswer != null && paperAnswer.isNotEmpty) {
         answers = paperAnswer;
       }
-      if (answers.isEmpty && docAnswer != null && docAnswer.isNotEmpty) {
+      if (answers.isEmpty &&
+          views.isNotEmpty &&
+          docAnswer != null &&
+          docAnswer.isNotEmpty) {
         answers = ExamApi.answersFromDoc(views.first, docAnswer);
       }
-      if (answers.isEmpty) return false;
+      if (answers.isEmpty) {
+        _autoError ??= views.isEmpty
+            ? '第 ${question.number} 题题目视图为空'
+            : '第 ${question.number} 题没取到标准答案';
+        return false;
+      }
       await ExamApi.answerQuestion(
         taskId: widget.taskId,
         questionId: question.id,
@@ -558,7 +613,7 @@ class _ExamDetailPageState extends State<ExamDetailPage>
 
   /// 下载试卷（docx）：由用户勾选是否带答案。
   Future<void> _downloadPaper() async {
-    final testPaperId = (_task['testPagerId'] as num?)?.toInt() ?? 0;
+    final testPaperId = _testPaperIdOf(_task);
     if (testPaperId <= 0) {
       showToast(context, '这份测评没有试卷编号');
       return;
@@ -1558,19 +1613,30 @@ class _ExamDetailPageState extends State<ExamDetailPage>
       return;
     }
     setState(() => _showStandardAnswers = true);
-    if (_loadingStandardAnswers || _standardAnswers.length >= _questions.length)
+    final objectiveCount = _questions.where(_couldBeObjective).length;
+    if (_loadingStandardAnswers || _standardAnswers.length >= objectiveCount) {
       return;
+    }
     await _loadStandardAnswers();
   }
 
-  /// 逐题拉一次作答（只保留选择题/判断题，图片作答跳过），4 路并发。
+  /// 逐题拉一次标准答案（只保留选择题/判断题，图片作答跳过）。
+  ///
+  /// 未作答 / 未批改时 `answerList` 的 examComments 常为空，此时用学生答卷
+  /// 标准答案或导出 docx 里的【答案】兜底，避免整列都不显示答案。
   Future<void> _loadStandardAnswers() async {
     if (_examId <= 0 || _loadingStandardAnswers) return;
+    final targets = _questions.where(_couldBeObjective).toList();
+    if (targets.isEmpty) return;
     setState(() => _loadingStandardAnswers = true);
     try {
-      for (var start = 0; start < _questions.length; start += 4) {
+      final docAnswers = await _loadDocAnswers();
+      var paperAnswers =
+          const <int, List<({String uuid, List<String> answers})>>{};
+      if (docAnswers.isEmpty) paperAnswers = await _loadPaperAnswers();
+      for (var start = 0; start < targets.length; start += 2) {
         if (!mounted) return;
-        final chunk = _questions.skip(start).take(4).toList();
+        final chunk = targets.skip(start).take(2).toList();
         await Future.wait(
           chunk.map((question) async {
             try {
@@ -1578,8 +1644,27 @@ class _ExamDetailPageState extends State<ExamDetailPage>
                 _examId,
                 question.id,
               );
-              if (views.isEmpty) return;
-              final label = ExamApi.standardAnswerLabel(views.first);
+              final view = views.isEmpty ? null : views.first;
+              String? label = view == null
+                  ? null
+                  : ExamApi.standardAnswerLabel(view);
+              if (label == null) {
+                final paper = paperAnswers[question.id];
+                if (paper != null && paper.isNotEmpty) {
+                  label = ExamApi.labelFromAnswers(paper);
+                }
+              }
+              if (label == null) {
+                final doc = docAnswers[question.number];
+                if (doc != null && doc.isNotEmpty) {
+                  final mapped = view == null
+                      ? const <({String uuid, List<String> answers})>[]
+                      : ExamApi.answersFromDoc(view, doc);
+                  label =
+                      ExamApi.labelFromAnswers(mapped) ??
+                      ExamApi.labelFromDocAnswer(doc);
+                }
+              }
               if (label != null) _standardAnswers[question.id] = label;
             } catch (_) {
               // 单题失败不影响其它题
@@ -1588,6 +1673,9 @@ class _ExamDetailPageState extends State<ExamDetailPage>
         );
         if (!mounted) return;
         setState(() {});
+        if (start + 2 < targets.length) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
       }
     } finally {
       if (mounted) setState(() => _loadingStandardAnswers = false);

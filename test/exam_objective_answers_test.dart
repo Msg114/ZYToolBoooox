@@ -23,7 +23,11 @@ void main() {
           },
         ],
         answers: [
-          {'uuid': 'u1', 'examAnswers': ['C'], 'examComments': ['A']},
+          {
+            'uuid': 'u1',
+            'examAnswers': ['C'],
+            'examComments': ['A'],
+          },
           {
             'uuid': 'u2',
             'examAnswers': ['B'],
@@ -49,7 +53,11 @@ void main() {
           },
         ],
         answers: [
-          {'uuid': 'u1', 'examAnswers': ['×'], 'examComments': ['√']},
+          {
+            'uuid': 'u1',
+            'examAnswers': ['×'],
+            'examComments': ['√'],
+          },
         ],
       );
       final result = ExamApi.objectiveAnswers(detail);
@@ -63,7 +71,10 @@ void main() {
           {'uuid': 'u2', 'number': 2, 'options': <String>[]},
         ],
         answers: [
-          {'uuid': 'u1', 'examComments': ['A']},
+          {
+            'uuid': 'u1',
+            'examComments': ['A'],
+          },
         ],
       );
       expect(ExamApi.objectiveAnswers(detail), isEmpty);
@@ -79,7 +90,10 @@ void main() {
           },
         ],
         answers: [
-          {'uuid': 'u1', 'examComments': ['corrected']},
+          {
+            'uuid': 'u1',
+            'examComments': ['corrected'],
+          },
         ],
       );
       expect(ExamApi.objectiveAnswers(detail), isEmpty);
@@ -98,7 +112,10 @@ void main() {
           },
         ],
         answers: [
-          {'uuid': 'f1', 'examComments': ['B']},
+          {
+            'uuid': 'f1',
+            'examComments': ['B'],
+          },
         ],
       );
       expect(ExamApi.objectiveAnswers(detail).single.uuid, 's1');
@@ -112,7 +129,10 @@ void main() {
               {
                 'questionId': 11,
                 'standardAnswers': [
-                  {'uuid': 'u1', 'answers': ['B']},
+                  {
+                    'uuid': 'u1',
+                    'answers': ['B'],
+                  },
                 ],
               },
               {'questionId': 12, 'standardAnswers': <Map<String, dynamic>>[]},
@@ -124,6 +144,28 @@ void main() {
       expect(map.keys, [11]);
       expect(map[11]!.single.uuid, 'u1');
       expect(map[11]!.single.answers, ['B']);
+    });
+
+    test('answerInfos 字段同样能取到客观题标准答案', () {
+      final detail = {
+        'qstFlows': [
+          {
+            'uuid': 'u1',
+            'number': 1,
+            'options': ['A', 'B', 'C', 'D'],
+          },
+        ],
+        'answerList': <Map<String, dynamic>>[],
+        'answerInfos': [
+          {
+            'uuid': 'u1',
+            'examComments': ['B'],
+          },
+        ],
+      };
+      final result = ExamApi.objectiveAnswers(detail);
+      expect(result.single.uuid, 'u1');
+      expect(result.single.answers, ['B']);
     });
   });
 }

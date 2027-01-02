@@ -35,6 +35,21 @@ void main() {
       expect(answers[3], '×');
     });
 
+    test('答案带顿号 / 逗号 / 中文正误也能解析', () {
+      final bytes = _docx(
+        _p('1. 多选题') +
+            _p('【答案】A、C') +
+            _p('2. 判断题') +
+            _p('【答案】正确') +
+            _p('3. 判断题') +
+            _p('【答案】错误'),
+      );
+      final answers = ExamPaperAnswers.parseDocx(bytes);
+      expect(answers[1], 'AC');
+      expect(answers[2], '正确');
+      expect(answers[3], '错误');
+    });
+
     test('不是 docx 时返回空表', () {
       expect(ExamPaperAnswers.parseDocx(utf8.encode('not a zip')), isEmpty);
     });
@@ -43,17 +58,16 @@ void main() {
   group('ExamApi.answersFromDoc', () {
     Map<String, dynamic> detail(List<String> options) => {
       'qstFlows': [
-        {
-          'uuid': 'u1',
-          'number': 1,
-          'options': options,
-        },
+        {'uuid': 'u1', 'number': 1, 'options': options},
       ],
     };
 
     test('单选 / 多选：字母映射回选项', () {
       expect(
-        ExamApi.answersFromDoc(detail(['A', 'B', 'C', 'D']), 'D').single.answers,
+        ExamApi.answersFromDoc(
+          detail(['A', 'B', 'C', 'D']),
+          'D',
+        ).single.answers,
         ['D'],
       );
       expect(
@@ -66,13 +80,27 @@ void main() {
     });
 
     test('判断题：对/错映射回 √ / ×', () {
+      expect(ExamApi.answersFromDoc(detail(['√', '×']), '×').single.answers, [
+        '×',
+      ]);
+      expect(ExamApi.answersFromDoc(detail(['√', '×']), '对').single.answers, [
+        '√',
+      ]);
+      expect(ExamApi.answersFromDoc(detail(['√', '×']), '正确').single.answers, [
+        '√',
+      ]);
+      expect(ExamApi.answersFromDoc(detail(['√', '×']), '错误').single.answers, [
+        '×',
+      ]);
+    });
+
+    test('多选答案带顿号也能映射', () {
       expect(
-        ExamApi.answersFromDoc(detail(['√', '×']), '×').single.answers,
-        ['×'],
-      );
-      expect(
-        ExamApi.answersFromDoc(detail(['√', '×']), '对').single.answers,
-        ['√'],
+        ExamApi.answersFromDoc(
+          detail(['A', 'B', 'C', 'D']),
+          'A、C',
+        ).single.answers.toSet(),
+        {'A', 'C'},
       );
     });
 

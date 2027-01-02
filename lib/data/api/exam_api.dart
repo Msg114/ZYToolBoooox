@@ -1,10 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-
 import '../../core/network/api_client.dart';
-import '../../core/storage/session_manager.dart';
 import '../../core/network/api_exception.dart';
 import '../models/exam.dart';
 import '../models/exam_filter.dart';
@@ -241,6 +238,68 @@ class ExamApi {
     return result;
   }
 
+  static String _normalizeChoice(String value) {
+    final v = value.trim().toUpperCase();
+    switch (v) {
+      case '正确':
+      case '√':
+      case '✓':
+      case '对':
+      case 'T':
+      case 'TRUE':
+        return '对';
+      case '错误':
+      case '×':
+      case '✗':
+      case '错':
+      case 'F':
+      case 'FALSE':
+        return '错';
+      default:
+        return v;
+    }
+  }
+
+  /// `GetQuestionViewAsync` 不同版本 / 不同模式下作答字段可能叫 `answerList`
+  /// 或 `answerInfos`（错题本新接口就是后者）。两份都收进来，避免只认一个字段
+  /// 导致已批改题目也拿不到 examComments。
+  static List<Map<String, dynamic>> answerItemsOf(Map<String, dynamic> detail) {
+    final result = <Map<String, dynamic>>[];
+    for (final key in const ['answerList', 'answerInfos']) {
+      final raw = detail[key];
+      if (raw is! List) continue;
+      for (final item in raw) {
+        if (item is Map) result.add(Map<String, dynamic>.from(item));
+      }
+    }
+    return result;
+  }
+
+  static List<Object?> _commentsOf(Map<String, dynamic> item) {
+    final comments = item['examComments'];
+    if (comments is List && comments.isNotEmpty) return comments;
+    final revising = item['revisingComments'];
+    if (revising is List) return revising;
+    return const [];
+  }
+
+  /// docx 里的答案文本拆成标准化 token（字母 / 对 / 错）。
+  ///
+  /// 兼容 `AC`、`A、C`、`A,C`、`正确`、`错误`、`√`/`×` 等写法。
+  static Set<String> _docTokens(String docAnswer) {
+    final tokens = <String>{};
+    final upper = docAnswer.toUpperCase();
+    for (final match in RegExp(
+      r'TRUE|FALSE|正确|错误|[A-H√×✓✗对错TF]',
+    ).allMatches(upper)) {
+      final value = _normalizeChoice(match.group(0)!);
+      if (RegExp(r'^[A-H]$').hasMatch(value) || value == '对' || value == '错') {
+        tokens.add(value);
+      }
+    }
+    return tokens;
+  }
+
   /// 用导出的试卷答案（`【答案】D` 这种）拼出客观题作答。
   ///
   /// 用于**未批改**的测评：此时 `GetQuestionViewAsync` 的 `answerList` 是空的，
@@ -249,35 +308,7 @@ class ExamApi {
     Map<String, dynamic> detail,
     String docAnswer,
   ) {
-    String normalize(String value) {
-      final v = value.trim().toUpperCase();
-      switch (v) {
-        case '正确':
-        case '√':
-        case '✓':
-        case '对':
-        case 'T':
-        case 'TRUE':
-          return '对';
-        case '错误':
-        case '×':
-        case '✗':
-        case '错':
-        case 'F':
-        case 'FALSE':
-          return '错';
-        default:
-          return v;
-      }
-    }
-
-    final tokens = <String>{};
-    for (final char in docAnswer.split('')) {
-      final value = normalize(char);
-      if (RegExp(r'^[A-H]$').hasMatch(value) || value == '对' || value == '错') {
-        tokens.add(value);
-      }
-    }
+    final tokens = _docTokens(docAnswer);
     if (tokens.isEmpty) return const [];
 
     final flows = (detail['qstFlows'] as List?) ?? const [];
@@ -290,7 +321,7 @@ class ExamApi {
           .toList();
       if (options == null || options.isEmpty) continue;
       final optionByKey = {
-        for (final option in options) normalize(option): option,
+        for (final option in options) _normalizeChoice(option): option,
       };
       final matched = tokens
           .map((token) => optionByKey[token])
@@ -334,37 +365,18 @@ class ExamApi {
   /// 从题目视图里挑出**客观题**的标准答案。
   ///
   /// 只处理 `qstFlows[].options` 非空的空（单选 / 多选 / 判断），
-  /// 标准答案取 `answerList[].examComments`，按 options 归一化后匹配。
+  /// 标准答案取作答列表里的 `examComments`（`answerList` / `answerInfos` 都认），
+  /// 按 options 归一化后匹配。
   static List<({String uuid, List<String> answers})> objectiveAnswers(
     Map<String, dynamic> detail,
   ) {
     final flows = (detail['qstFlows'] as List?) ?? const [];
-    final answerList = (detail['answerList'] as List?) ?? const [];
-    final byUuid = <String, Map<String, dynamic>>{
-      for (final item in answerList)
-        if (item is Map)
-          item['uuid']?.toString() ?? '': Map<String, dynamic>.from(item),
-    };
-    String normalize(String value) {
-      final v = value.trim().toUpperCase();
-      switch (v) {
-        case '正确':
-        case '√':
-        case '✓':
-        case '对':
-        case 'T':
-        case 'TRUE':
-          return '对';
-        case '错误':
-        case '×':
-        case '✗':
-        case '错':
-        case 'F':
-        case 'FALSE':
-          return '错';
-        default:
-          return v;
-      }
+    final byUuid = <String, Map<String, dynamic>>{};
+    for (final item in answerItemsOf(detail)) {
+      final uuid = item['uuid']?.toString() ?? '';
+      if (uuid.isEmpty) continue;
+      final prev = byUuid[uuid];
+      if (prev == null || _commentsOf(prev).isEmpty) byUuid[uuid] = item;
     }
 
     final result = <({String uuid, List<String> answers})>[];
@@ -376,13 +388,13 @@ class ExamApi {
           .toList();
       if (options == null || options.isEmpty) continue;
       final entry = byUuid[flow['uuid']?.toString() ?? ''];
-      final comments = (entry?['examComments'] as List?) ?? const [];
+      final comments = entry == null ? const <Object?>[] : _commentsOf(entry);
       // 归一化后映射回原始选项文案（判断题要提交 √ / ×，不是 对 / 错）
       final optionByKey = {
-        for (final option in options) normalize(option): option,
+        for (final option in options) _normalizeChoice(option): option,
       };
       final correct = comments
-          .map((e) => optionByKey[normalize(e.toString())])
+          .map((e) => optionByKey[_normalizeChoice(e.toString())])
           .whereType<String>()
           .toSet()
           .toList();
@@ -406,28 +418,11 @@ class ExamApi {
     required bool showAnswer,
   }) async {
     if (testPaperId <= 0) throw ApiException('无效的试卷编号');
-    final token = SessionManager.instance.session.token;
-    final res = await Dio().get<List<int>>(
-      ApiClient.instance.resolveUrl(
-        '/api/services/app/Test/ExportWordAsync',
-        null,
-      ),
-      queryParameters: {'showAnswer': showAnswer, 'testPaperId': testPaperId},
-      options: Options(
-        responseType: ResponseType.bytes,
-        headers: {
-          'AppName': 'com.zykj.evaluation',
-          'AppVersion': '20408',
-          if (token.isNotEmpty) 'Authorization': 'Bearer $token',
-        },
-        validateStatus: (_) => true,
-      ),
+    return ApiClient.instance.getBytes(
+      '/api/services/app/Test/ExportWordAsync',
+      query: {'showAnswer': showAnswer, 'testPaperId': testPaperId},
+      headers: const {'AppName': 'com.zykj.evaluation', 'AppVersion': '20408'},
     );
-    final status = res.statusCode ?? 0;
-    if (status < 200 || status >= 300) {
-      throw ApiException('试卷导出失败($status)');
-    }
-    return Uint8List.fromList(res.data ?? const <int>[]);
   }
 
   /// 订正任务详情：`GET Task/GetRevisingTaskAsync`，结构与 `GetExamTaskAsync`
@@ -475,27 +470,67 @@ class ExamApi {
 
   /// 从 `GetQuestionViewAsync` 的结果里取**标准答案**。
   ///
-  /// 接口把批改参考答案放在 `answerList[].examComments`（兜底 `revisingComments`），
-  /// 只认字母 / √ ×；解答题的图片作答返回 null。
+  /// 接口把批改参考答案放在作答列表的 `examComments`（兜底 `revisingComments`），
+  /// `answerList` / `answerInfos` 都兼容；只认字母 / √ ×；
+  /// 解答题的图片作答返回 null。
   static String? standardAnswerLabel(Map<String, dynamic> detail) {
-    final list = detail['answerList'];
-    if (list is! List || list.isEmpty) return null;
-    final first = list.first;
-    if (first is! Map) return null;
-    final comments = first['examComments'];
-    final revising = first['revisingComments'];
-    final raw = comments is List && comments.isNotEmpty ? comments : revising;
-    if (raw is! List) return null;
-    final values = raw
-        .map((e) => e.toString().trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-    if (values.isEmpty) return null;
     const judge = {'√', '×', '✓', '✗', '对', '错'};
-    final isChoice = values.every(
-      (value) => RegExp(r'^[A-H]$').hasMatch(value) || judge.contains(value),
-    );
-    return isChoice ? values.join('、') : null;
+    final labels = <String>[];
+    for (final item in answerItemsOf(detail)) {
+      final raw = _commentsOf(item);
+      final values = raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (values.isEmpty) continue;
+      final isChoice = values.every(
+        (value) => RegExp(r'^[A-H]$').hasMatch(value) || judge.contains(value),
+      );
+      if (!isChoice) continue;
+      for (final value in values) {
+        if (!labels.contains(value)) labels.add(value);
+      }
+    }
+    return labels.isEmpty ? null : labels.join('、');
+  }
+
+  /// 把提交用的作答列表（选项原文）转成题目列表里展示的标准答案文案。
+  static String? labelFromAnswers(
+    List<({String uuid, List<String> answers})> answers,
+  ) {
+    final labels = <String>[];
+    for (final entry in answers) {
+      for (final raw in entry.answers) {
+        final value = raw.trim();
+        if (value.isEmpty) continue;
+        final normalized = _normalizeChoice(value);
+        final display = normalized == '对'
+            ? '√'
+            : normalized == '错'
+            ? '×'
+            : value;
+        if (RegExp(r'^[A-H]$').hasMatch(display) ||
+            const {'√', '×', '✓', '✗'}.contains(display)) {
+          if (!labels.contains(display)) labels.add(display);
+        }
+      }
+    }
+    return labels.isEmpty ? null : labels.join('、');
+  }
+
+  /// 展示 docx 里解析出的答案（拿不到题目选项时也能显示）。
+  static String? labelFromDocAnswer(String? docAnswer) {
+    if (docAnswer == null || docAnswer.trim().isEmpty) return null;
+    final labels = <String>[];
+    for (final token in _docTokens(docAnswer)) {
+      final display = token == '对'
+          ? '√'
+          : token == '错'
+          ? '×'
+          : token;
+      if (!labels.contains(display)) labels.add(display);
+    }
+    return labels.isEmpty ? null : labels.join('、');
   }
 
   /// 按大题分组（保留 `groups[].questions[]` 的结构），空大题会被丢掉。

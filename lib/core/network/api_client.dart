@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -19,6 +20,16 @@ class ApiClient {
   }
 
   static final ApiClient instance = ApiClient._();
+
+  /// 学校后端（ABP）对短时间内的高频请求会直接返回“操作频繁”。
+  ///
+  /// 全局串行 + 最小间隔：每个业务请求等上一个请求完成后再等 [_minRequestGap]
+  /// 才发出，避免图库 / 云笔记 / 新测评首屏、全局搜索后台索引、自动作答等
+  /// 并发请求叠加把账号打到限流。
+  static const Duration _minRequestGap = Duration(milliseconds: 300);
+  static const int _rateLimitRetries = 2;
+  static Future<void> _requestQueue = Future<void>.value();
+  static DateTime _lastRequestAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// 业务接口客户端：跟随「代理设置」。
   late final Dio dio;
@@ -52,6 +63,72 @@ class ApiClient {
     return '$cleaned$suffix';
   }
 
+  Future<T> _enqueue<T>(Future<T> Function() action) {
+    final previous = _requestQueue;
+    final completer = Completer<void>();
+    _requestQueue = completer.future;
+    return () async {
+      await previous;
+      try {
+        final elapsed = DateTime.now().difference(_lastRequestAt);
+        if (elapsed < _minRequestGap) {
+          await Future<void>.delayed(_minRequestGap - elapsed);
+        }
+        _lastRequestAt = DateTime.now();
+        return await action();
+      } finally {
+        completer.complete();
+      }
+    }();
+  }
+
+  static String? _messageOf(dynamic data) {
+    if (data is Map) {
+      final error = data['error'];
+      if (error is Map && error['message'] != null) {
+        return error['message'].toString();
+      }
+      if (data['message'] != null) return data['message'].toString();
+      if (data['msg'] != null) return data['msg'].toString();
+    }
+    return null;
+  }
+
+  static bool _isRateLimited(int status, dynamic data) {
+    if (status == 429 || status == 503) return true;
+    String? message;
+    if (data is Map) {
+      message = _messageOf(data);
+    } else if (status >= 400 && data is String && data.length <= 300) {
+      message = data;
+    }
+    final text = message?.toLowerCase() ?? '';
+    if (text.isEmpty) return false;
+    return text.contains('频繁') ||
+        text.contains('操作过快') ||
+        text.contains('请求过快') ||
+        text.contains('too many') ||
+        text.contains('rate limit');
+  }
+
+  Future<Response<dynamic>> _sendWithRateLimitRetry(
+    Future<Response<dynamic>> Function() send,
+  ) async {
+    late Response<dynamic> response;
+    for (var attempt = 0; ; attempt++) {
+      response = await _enqueue(send);
+      final status = response.statusCode ?? 0;
+      if (attempt < _rateLimitRetries &&
+          _isRateLimited(status, response.data)) {
+        await Future<void>.delayed(
+          Duration(milliseconds: 1200 * (attempt + 1)),
+        );
+        continue;
+      }
+      return response;
+    }
+  }
+
   Future<dynamic> request(
     String path, {
     String method = 'GET',
@@ -72,7 +149,9 @@ class ApiClient {
       ...?headers,
     };
 
-    final response = await _send(url, method, data, query, finalHeaders);
+    final response = await _sendWithRateLimitRetry(
+      () => _send(url, method, data, query, finalHeaders),
+    );
 
     if (response.statusCode == 401 && !skipAuth && !skipRecover) {
       final recovered = await SessionManager.instance.recoverSession();
@@ -141,12 +220,14 @@ class ApiClient {
       ...?headers,
     };
     try {
-      final resp = await dio.get<dynamic>(
-        url,
-        options: Options(
-          headers: finalHeaders,
-          responseType: ResponseType.plain,
-          validateStatus: (_) => true,
+      final resp = await _sendWithRateLimitRetry(
+        () => dio.get<dynamic>(
+          url,
+          options: Options(
+            headers: finalHeaders,
+            responseType: ResponseType.plain,
+            validateStatus: (_) => true,
+          ),
         ),
       );
       if ((resp.statusCode ?? 0) >= 400) {
@@ -187,13 +268,15 @@ class ApiClient {
 
     late final Response<dynamic> response;
     try {
-      response = await (useProxy ? dio : _resourceDio).get<dynamic>(
-        url,
-        queryParameters: query,
-        options: Options(
-          headers: finalHeaders,
-          responseType: ResponseType.bytes,
-          validateStatus: (_) => true,
+      response = await _sendWithRateLimitRetry(
+        () => (useProxy ? dio : _resourceDio).get<dynamic>(
+          url,
+          queryParameters: query,
+          options: Options(
+            headers: finalHeaders,
+            responseType: ResponseType.bytes,
+            validateStatus: (_) => true,
+          ),
         ),
       );
     } on DioException catch (e) {
@@ -231,14 +314,9 @@ class ApiClient {
   }
 
   String? _extractMessage(Response<dynamic> response) {
+    final message = _messageOf(response.data);
+    if (message != null) return message;
     final data = response.data;
-    if (data is Map) {
-      final error = data['error'];
-      if (error is Map && error['message'] != null)
-        return error['message'].toString();
-      if (data['message'] != null) return data['message'].toString();
-      if (data['msg'] != null) return data['msg'].toString();
-    }
     if (data is String && data.trim().isNotEmpty) return data.trim();
     return null;
   }

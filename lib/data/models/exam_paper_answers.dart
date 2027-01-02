@@ -12,7 +12,10 @@ class ExamPaperAnswers {
   ExamPaperAnswers._();
 
   static final RegExp _questionRe = RegExp(r'^\s*(\d{1,3})\s*[.、．]');
-  static final RegExp _answerRe = RegExp(r'【答案】\s*([A-H√×对错]+)');
+  // 兼容 `【答案】AC`、`【答案】A、C`、`【答案】A,C`、`【答案】正确` 等写法。
+  static final RegExp _answerRe = RegExp(
+    r'【答案】\s*((?:正确|错误|[A-H√×✓✗对错])(?:[\s、,，/]*(?:正确|错误|[A-H√×✓✗对错]))*)',
+  );
 
   /// 返回题号 → 答案文本（如 `3: 'D'`、`9: 'AC'`、`4: '×'`）。
   static Map<int, String> parseDocx(List<int> bytes) {
@@ -54,7 +57,12 @@ class ExamPaperAnswers {
       }
       final answer = _answerRe.firstMatch(line);
       if (answer != null && current > 0) {
-        result[current] = answer.group(1)!.trim();
+        final raw = answer
+            .group(1)!
+            .replaceAll(RegExp(r'[\s、,，/]+'), '')
+            .trim()
+            .toUpperCase();
+        if (raw.isNotEmpty) result[current] = raw;
       }
     }
     return result;

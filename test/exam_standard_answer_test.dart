@@ -73,5 +73,52 @@ void main() {
       expect(ExamApi.standardAnswerLabel({'answerList': []}), isNull);
       expect(ExamApi.standardAnswerLabel(const {}), isNull);
     });
+
+    test('answerInfos 字段也能取到标准答案', () {
+      expect(
+        ExamApi.standardAnswerLabel({
+          'answerInfos': [
+            {
+              'uuid': 'u1',
+              'examAnswers': ['√'],
+              'examComments': ['×'],
+            },
+          ],
+        }),
+        '×',
+      );
+    });
+
+    test('answerList 为空时回退到 answerInfos', () {
+      expect(
+        ExamApi.standardAnswerLabel({
+          'answerList': <Map<String, dynamic>>[],
+          'answerInfos': [
+            {
+              'examComments': ['A', 'C'],
+            },
+          ],
+        }),
+        'A、C',
+      );
+    });
+
+    test('labelFromAnswers / labelFromDocAnswer 生成展示文案', () {
+      expect(
+        ExamApi.labelFromAnswers([
+          (uuid: 'u1', answers: ['A', 'C']),
+        ]),
+        'A、C',
+      );
+      expect(
+        ExamApi.labelFromAnswers([
+          (uuid: 'u1', answers: ['对']),
+        ]),
+        '√',
+      );
+      expect(ExamApi.labelFromDocAnswer('AC'), 'A、C');
+      expect(ExamApi.labelFromDocAnswer('正确'), '√');
+      expect(ExamApi.labelFromDocAnswer('×'), '×');
+    });
   });
 }

@@ -76,7 +76,7 @@ class GlobalSearchIndex extends ChangeNotifier {
   static const Duration refreshInterval = Duration(minutes: 5);
 
   /// 启动后的首次刷新稍等一下，避开登录、检查更新等启动请求。
-  static const Duration _initialRefreshDelay = Duration(seconds: 2);
+  static const Duration _initialRefreshDelay = Duration(seconds: 10);
 
   /// 每个专栏最多索引的文章数（分两页，每页 100）。
   static const int _articlePageSize = 100;
@@ -158,9 +158,7 @@ class GlobalSearchIndex extends ChangeNotifier {
       case GlobalSearchCategory.article:
         return topicsLoading ||
             articlesBuilding ||
-            (!articlesBuilt &&
-                articleColumnsTotal > 0 &&
-                articleError == null);
+            (!articlesBuilt && articleColumnsTotal > 0 && articleError == null);
       case GlobalSearchCategory.mistake:
         return mistakesLoading;
       case GlobalSearchCategory.quoraCatalog:
@@ -350,14 +348,18 @@ class GlobalSearchIndex extends ChangeNotifier {
   Future<void> _loadBase() async {
     final key = _accountKey;
     _errors.clear();
+    // 依次请求而不是 Future.wait 并发：全局搜索是后台任务，不能和用户正在打开的
+    // 图库 / 云笔记 / 新测评抢请求配额，否则账号会被学校后端判定「操作频繁」。
+    await _loadTopics(key);
+    if (key != _accountKey) return;
+    await _loadFavorites(key);
+    if (key != _accountKey) return;
+    await _loadQuoraCatalogs(key);
+    if (key != _accountKey) return;
+    await _loadCourses(key);
+    if (key != _accountKey) return;
     // 领创接口走的是外部云服务，偶尔会很慢；不阻塞其它基础数据。
     unawaited(_loadLinspirerApps(key));
-    await Future.wait<void>([
-      _loadTopics(key),
-      _loadFavorites(key),
-      _loadQuoraCatalogs(key),
-      _loadCourses(key),
-    ]);
     if (key != _accountKey) return;
     _baseLoadedAt = DateTime.now();
     notifyListeners();
@@ -489,10 +491,8 @@ class GlobalSearchIndex extends ChangeNotifier {
 
   List<({ColumnSummary column, String topicName})> get _allColumns => [
     for (final topic in topics)
-      for (final column in topic.cols) (
-        column: column,
-        topicName: topic.topicName,
-      ),
+      for (final column in topic.cols)
+        (column: column, topicName: topic.topicName),
   ];
 
   Future<void> ensureArticleIndex({bool force = false}) async {
@@ -518,7 +518,7 @@ class GlobalSearchIndex extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _runLimited(columns, 4, (item) async {
+      await _runLimited(columns, 1, (item) async {
         try {
           final entries = await _fetchColumnArticles(
             item.column,
@@ -594,9 +594,7 @@ class GlobalSearchIndex extends ChangeNotifier {
 
   Future<void> ensureLessonIndex({bool force = false}) async {
     if (lessonsBuilding) return;
-    if (!force &&
-        lessonsBuilt &&
-        !_isStale(_lessonsBuiltAt, refreshInterval)) {
+    if (!force && lessonsBuilt && !_isStale(_lessonsBuiltAt, refreshInterval)) {
       return;
     }
     await ensureBase();
@@ -613,7 +611,7 @@ class GlobalSearchIndex extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _runLimited(courses, 3, (course) async {
+      await _runLimited(courses, 1, (course) async {
         try {
           final detail = await LessonApi.getCourseDetail(
             course.id,
