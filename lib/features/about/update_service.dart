@@ -9,6 +9,22 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/config/app_config.dart';
 import '../../data/api/tb_api.dart';
 
+/// 根据下载 URL 计算本地保存文件名。
+///
+/// Android 更新包在 OSS 上以 `.apk.zip` 存储，下载到本机后必须还原成 `.apk`，
+/// 否则系统安装器可能无法识别。
+String updateDownloadFileName(String url, {bool? android}) {
+  final isAndroid = android ?? Platform.isAndroid;
+  var name = Uri.tryParse(url)?.pathSegments.lastOrNull ?? 'update.bin';
+  if (!isAndroid || name.toLowerCase().endsWith('.apk')) return name;
+  if (name.toLowerCase().endsWith('.apk.zip')) {
+    return name.substring(0, name.length - 4);
+  }
+  final dot = name.lastIndexOf('.');
+  final base = dot > 0 ? name.substring(0, dot) : name;
+  return '$base.apk';
+}
+
 /// 下载并应用更新。
 ///
 /// - Windows：下载增量包/全量包 → 释放 update.ps1 → 等主进程退出后覆盖安装目录再重启；
@@ -35,7 +51,7 @@ class UpdateService {
     if (urls.isEmpty) {
       throw TbApiException('update_missing', '更新包下载地址为空');
     }
-    final name = Uri.tryParse(urls.first)?.pathSegments.lastOrNull ?? 'update.bin';
+    final name = updateDownloadFileName(urls.first);
     // 移动端用 path_provider 的缓存目录（一定在应用沙箱内，FileProvider 的
     // <cache-path> 也覆盖它）；桌面端继续用系统临时目录。
     final basePath = (Platform.isAndroid || Platform.isIOS)

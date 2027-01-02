@@ -183,12 +183,15 @@ function endpointOf(cred, bucket) {
 
 async function uploadOne(file, userId, server, token) {
   const name = path.basename(file);
+  // 阿里云 OSS 默认域名禁止直接分发 .apk，上传时给 Android 安装包加 .zip 后缀；
+  // 返回的 URL 自动带 .zip，应用下载后再还原成 .apk。
+  const remoteName = /\.apk$/i.test(name) ? `${name}.zip` : name;
   const buf = readFileSync(file);
   const nonce = randomUUID();
   const cred = await stsToken(server, token, userId, nonce);
   const bucket = bucketOf(cred);
   const endpoint = endpointOf(cred, bucket);
-  const remote = `${fcName}/res/${userId}/${dateFolder()}/${nonce}/${name}`;
+  const remote = `${fcName}/res/${userId}/${dateFolder()}/${nonce}/${remoteName}`;
   const url = `${endpoint}/${remote}`;
   const mime = 'application/octet-stream';
   const date = new Date().toUTCString();
@@ -214,7 +217,7 @@ async function uploadOne(file, userId, server, token) {
   if (!res.ok) {
     throw new Error(`OSS 上传 ${name} 失败(${res.status})：${(await res.text()).slice(0, 200)}`);
   }
-  console.log(`  oss   ${name} (${(buf.length / 1024 / 1024).toFixed(1)} MB, ${Date.now() - started}ms)`);
+  console.log(`  oss   ${name}${remoteName !== name ? ` -> ${remoteName}` : ''} (${(buf.length / 1024 / 1024).toFixed(1)} MB, ${Date.now() - started}ms)`);
   return url;
 }
 
