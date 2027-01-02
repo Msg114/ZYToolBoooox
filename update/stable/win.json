@@ -4,14 +4,14 @@
   "latest": {
     "version": "1.7.1",
     "build": 1031,
-    "publishedAt": 1798857593,
+    "publishedAt": 1798888624,
     "changelog": "相对 1.7.0 的改动：\n- Android 更新包改为以 .zip 后缀上传中育 OSS，应用下载后还原为 .apk，解决阿里云默认域名禁止分发 APK 的问题\n- GitHub Release 继续作为备用下载源",
     "hasUpdate": true,
     "force": false
   },
   "assets": {
     "installer": {
-      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/018ce3e5-46cf-4a71-817e-969a039fa021/zhongyu-tooldock-windows-v1.7.1-setup.exe",
+      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/38d4013f-bc26-4cee-9c68-19bae63c07a9/zhongyu-tooldock-windows-v1.7.1-setup.exe",
       "mirrors": [
         "https://github.com/Msg114/ZYToolDock/releases/download/v1.7.1-mod/zhongyu-tooldock-windows-v1.7.1-setup.exe"
       ],
@@ -19,7 +19,7 @@
       "sha256": ""
     },
     "portable": {
-      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/c169c97e-f245-4e66-85db-127886aaf741/zhongyu-tooldock-windows-v1.7.1.zip",
+      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/8effc503-976e-4d8f-8a92-924dd556eb78/zhongyu-tooldock-windows-v1.7.1.zip",
       "mirrors": [
         "https://github.com/Msg114/ZYToolDock/releases/download/v1.7.1-mod/zhongyu-tooldock-windows-v1.7.1.zip"
       ],

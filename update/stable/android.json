@@ -4,14 +4,14 @@
   "latest": {
     "version": "1.7.1",
     "build": 1031,
-    "publishedAt": 1798857593,
+    "publishedAt": 1798888624,
     "changelog": "相对 1.7.0 的改动：\n- Android 更新包改为以 .zip 后缀上传中育 OSS，应用下载后还原为 .apk，解决阿里云默认域名禁止分发 APK 的问题\n- GitHub Release 继续作为备用下载源",
     "hasUpdate": true,
     "force": false
   },
   "assets": {
     "apk": {
-      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/79451fb7-a46f-4735-80d7-3c468d6da116/zhongyu-tooldock-android-v1.7.1-mod.apk.zip",
+      "url": "http://ezy-bjbsz.oss-cn-beijing.aliyuncs.com/manage_v2/res/2295/20270102/a60e7ed5-d65f-4eca-9fe7-11532a25fed7/zhongyu-tooldock-android-v1.7.1-mod.apk.zip",
       "mirrors": [
         "https://github.com/Msg114/ZYToolDock/releases/download/v1.7.1-mod/zhongyu-tooldock-android-v1.7.1-mod.apk"
       ],
